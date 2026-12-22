@@ -129,6 +129,10 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 .play svg{width:18px;height:18px;flex:none;fill:currentColor}
 #playDay,#playYear{width:142px;white-space:nowrap}
 .track{position:relative;padding:0 14px}
+#live{position:absolute;z-index:3;top:clamp(10px,1.6vw,22px);right:clamp(14px,2vw,28px);height:44px;padding:0 15px 1px 13px;border-radius:13px;background:rgba(255,255,255,.93);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+#live i{width:11px;height:11px;border-radius:50%;background:#e3202f;flex:none}
+#live[aria-pressed=true]{background:#d41626;color:#fff}#live[aria-pressed=true] i{background:#fff;animation:live 1.6s ease-in-out infinite}
+@keyframes live{50%{opacity:.2}}
 .names,.ticks{position:relative;height:26px;font-size:14px;font-weight:600;line-height:20px}
 .names button{position:absolute;top:0;height:22px;text-align:center;white-space:nowrap;overflow:hidden;border-radius:6px}
 .track{container-type:inline-size}
@@ -136,6 +140,7 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 .names button[aria-pressed=true]{font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
 .ticks{height:19px;margin-top:5px;font-size:13px;font-weight:500}
 .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.keys .now{background:#e3202f!important;top:-3px!important;bottom:-3px!important;width:4px!important;margin-left:-2px!important;box-shadow:0 0 0 1.5px #fff}
 .keys{position:absolute;inset:0;pointer-events:none}.keys i{position:absolute;top:2px;bottom:2px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
 .turns{position:relative;height:21px;font-size:13px;line-height:18px}
 .turns button{position:absolute;top:0;height:19px;transform:translateX(-50%);font-weight:700;white-space:nowrap;border-radius:5px}.turns button:last-child{transform:translateX(-60%)}
@@ -175,7 +180,7 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
   #opts{position:static;background:var(--tint);max-width:none;padding:4px 14px 14px}#opts{order:1}#foot{order:2}#opts select,#opts .seg{width:100%}#opts .seg button{flex:1;padding:4px 8px}
   #opts .seg,#opts select{background-color:var(--ink)}
   #panel{padding-top:8px}
-  #lines{grid-template-columns:1fr 1fr}.line{display:contents}.track{grid-column:1/-1}.line:last-child .track{order:2}.line:first-child .track{order:1}
+  #lines{grid-template-columns:1.24fr 1.2fr 1fr}#live{position:static;border-radius:14px;padding:0 8px 1px;font-size:16px}#live[aria-pressed=false]{background:var(--ink);color:#fff}#live[aria-pressed=false] i{background:#ff4b57}.play{gap:6px;padding:0 8px 1px 6px}.line{display:contents}.track{grid-column:1/-1}.line:nth-of-type(2) .track{order:2}.line:nth-of-type(1) .track{order:1}
   #playDay,#playYear{width:auto;height:44px}.play span{display:inline}.names{font-size:13px;margin-top:-4px}
 }
 </style>
@@ -187,8 +192,9 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
     </div>
     <div class="line">
       <button class="play" id="playDay"><svg viewBox="0 0 24 24"><path/></svg><span>ერთი დღე</span></button>
-      <div class="track"><div class="rng"><div class="bar" id="dayBar"></div><input type="range" id="hour" min="0" max="24" step="0.02" aria-label="საათი"></div><div class="ticks" aria-hidden="true"><span style="left:0">0 სთ</span><span style="left:25%">6</span><span style="left:50%">12</span><span style="left:75%">18</span><span style="left:100%">24</span></div></div>
+      <div class="track"><div class="rng"><div class="bar" id="dayBar"></div><div class="keys" id="keysDay" aria-hidden="true"><i class="now"></i></div><input type="range" id="hour" min="0" max="24" step="0.02" aria-label="საათი"></div><div class="ticks" aria-hidden="true"><span style="left:0">0 სთ</span><span style="left:25%">6</span><span style="left:50%">12</span><span style="left:75%">18</span><span style="left:100%">24</span></div></div>
     </div>
+    <button id="live" aria-pressed="false" title="რა ხდება ახლა"><i></i><span>ლაივი</span></button>
   </div>
   <div id="askBox"><div id="ask" role="group" aria-label="კითხვები"></div><button class="more" id="askPrev" aria-label="წინა კითხვები" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="more" id="askNext" aria-label="შემდეგი კითხვები" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
   <div id="say" aria-live="polite"><div id="step"><button id="stepPrev" aria-label="წინა კითხვა"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="stepNext" aria-label="შემდეგი კითხვა"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="stepOff" aria-label="დახურვა"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><h2></h2><p></p></div>
@@ -200,10 +206,10 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 <script src="sun.js?v=f57eb1f8"></script>
 <script src="places.js?v=5866e52c"></script>
 <script src="borders.js?v=1ae78185"></script>
-<script src="texts.js?v=baf8f4e4"></script>
+<script src="texts.js?v=6e0add04"></script>
 <script src="util.js?v=cd49c0c5"></script>
-<script src="space.js?v=93e977cc"></script>
-<script src="yard.js?v=a11477b4"></script>
-<script src="app.js?v=a7f4ffeb"></script>
+<script src="space.js?v=958d34c8"></script>
+<script src="yard.js?v=ae8fda67"></script>
+<script src="app.js?v=10961bea"></script>
 </body>
 </html>

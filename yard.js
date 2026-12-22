@@ -323,7 +323,7 @@ function makeYard(labelBox) {
   }
 
   /* ---------- კამერა ---------- */
-  let w = 1, h = 1, safe = { t: 0, r: 0, b: 0, l: 0 }, look = 180, lookT = 180, lift = 0, liftT = 0, header = null; const user = { yaw: 0, pitch: 0, zoom: 1 };
+  let w = 1, h = 1, safe = { t: 0, r: 0, b: 0, l: 0 }, look = 180, lookT = 180, lift = 0, liftT = 0, header = []; const user = { yaw: 0, pitch: 0, zoom: 1 };
   const pts = []; for (let a = 0; a < 360; a += 15) pts.push(U.dir(a, 0, R + .5).setY(-.35)); for (const a of [0, 90, 180, 270]) pts.push(U.dir(a, 55, R + .3)); pts.push(V(0, R + .55, 0));
   const turned = () => Math.abs(U.wrap(lookT - (lat.value < 0 ? 0 : 180), 360)) > 40;                 // ეზო გვერდზეა შებრუნებული
   function placeCam(dt) {
@@ -393,7 +393,7 @@ function makeYard(labelBox) {
     if (altG.visible && lv > 1) { lab.set('alt', s.altText, 'deg'); boxes.push(lab.put('alt', U.dir(s.az, s.alt * .5, 3.5), cam, w, h, {})); } else if (lv === 3 && s.alt > 1 && !fr && !fs) { lab.set('alt', s.altText, 'arc'); boxes.push(lab.put('alt', p, cam, w, h, { dx: 50 })); } else lab.hide('alt');
     if (s.zenith) place('zen', w > 520 ? 'ზენიტი: ზუსტად თავზე' : 'ზენიტი', 'tag', V(0, R + .1, 0), w > 520 ? [-16, 22] : [8, 24, 40], { dx: w > 520 ? 0 : -50 }); else lab.hide('zen');
     [['ჩრდილოეთი', 0], ['აღმოსავლეთი', 90], ['სამხრეთი', 180], ['დასავლეთი', 270]].forEach(([t, az], i) => { const e = U.dir(az, 0, R + .1), far = e.dot(cam.position) < 0; place('c' + i, t, 'car ink', e, far ? (w < 520 ? [-23, -36, 12, -62] : [-13, 12, -38, -62, -72]) : [17, -10, -34]); });
-    if (header) boxes.push(header);                                              // თარიღი ზედა კუთხეში
+    boxes.push(...header);                                                      // თარიღი და „ლაივი“ ზედა კუთხეებში
     for (const [id, dec, t] of [['r6', 23.44, s.names.jun], ['r3', 0, s.names.eq], ['r12', -23.44, s.names.dec]]) {
       const al = 90 - Math.abs(s.place.lat - dec), sd = s.place.lat < 0 ? -30 : 30, o = { dx: 26, a: lv > 1 && al > 6 && !fr && !fs && !bm && !s.zenith && !turned() ? U.smooth(2.5, 6, Math.abs(s.dec - dec)) : 0 };
       place(id, t, 'arc', arcAt(dec, sd), [-12], o) || place(id, t, 'arc', arcAt(dec, -sd), [-12, -24, -36], { ...o, dx: -26, top: safe.head || 0 });                    // თუ მარჯვნივ ადგილი არ არის, მარცხნივ იწერება

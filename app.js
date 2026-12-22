@@ -11,7 +11,7 @@
   const clock = h => { const m = Math.round(Sun.mod(h, 24) * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   const monthStart = m => (Date.UTC(YEAR, m, 1) - DAY0) / Sun.DAY;
 
-  const st = { day: Math.floor((Date.UTC(YEAR, today.getMonth(), today.getDate()) - DAY0) / Sun.DAY), hour: 12, at: 'noon', level: 2, place: 'ge', mode: 'orbit', auto: true, story: null, play: null, moved: false };
+  const st = { day: Math.floor((Date.UTC(YEAR, today.getMonth(), today.getDate()) - DAY0) / Sun.DAY), hour: 12, at: 'noon', level: 2, place: 'ge', mode: 'orbit', auto: true, story: null, play: null, live: false, moved: false };
   let sharp = 2, P, year = [], key = {}, asks = [], info, now, tween = null, space, yard, gl, box = {}, booted = false, dirty = true, turns = [];
 
   /* სეზონი თვის მიხედვით; სამხრეთ ნახევარსფეროში პირიქითაა, ეკვატორთან კი სულ თბილა */
@@ -43,7 +43,7 @@
     $('months').innerHTML = MON.map((m, i) => `<span style="left:${(monthStart(i) + monthStart(i + 1)) / 2 / N * 100}%">${m.slice(0, 3)}</span>`).join('');
     // ბუნიობა და ნაბუნიობა წლის ხაზზე: ნიშანი ზუსტ დღეზე და წარწერა თვეების ქვეშ
     const at = t => `style="left:${(t.day / (N - 1) * 100).toFixed(2)}%"`, tk = $('keys'), tw = $('turns');
-    if (tk) tk.innerHTML = turns.map(t => `<i ${at(t)}></i>`).join('');
+    if (tk) tk.innerHTML = turns.map(t => `<i ${at(t)}></i>`).join('') + '<i class="now"></i>'; nowMarks();
     if (tw) tw.innerHTML = turns.map(t => `<button ${at(t)} data-d="${t.day}" title="${t.full}, ${t.date}" aria-label="${t.full}, ${t.date}">${t.word}</button>`).join('');
   }
   const SKYBAR = [[-18, [16, 27, 66]], [-6, [58, 66, 122]], [-1, [255, 150, 92]], [6, [255, 214, 120]], [25, [150, 212, 250]], [70, [92, 182, 246]]];
@@ -54,11 +54,13 @@
 
   /* ---------- კითხვები და ტექსტი ---------- */
   function drawAsk() { $('ask').innerHTML = asks.map(a => `<button data-id="${a.id}" aria-pressed="${st.story?.id === a.id}">${a.q}</button>`).join(''); }
-  const words = (d = Math.floor(st.day)) => st.story ? [st.story.q, st.story.a[st.level - 1]] : T.now({ p: P, lv: st.level, info: year[d], si: seasonOf(d), day: d, key });
+  const about = d => ({ p: P, lv: st.level, info: year[d], si: seasonOf(d), day: d, key });
+  const words = d => st.story ? [st.story.q, st.story.a[st.level - 1]] : st.live && d == null ? liveWords() : T.now(about(d ?? Math.floor(st.day)));
+  function liveWords(h = st.hour, d = Math.floor(st.day)) { const i = year[d], n = !i.polar && h < i.rise ? i : year[(d + 1) % N]; return T.live({ ...about(d), hour: h, hm: clock(h), clock, a: Sun.at(P, YEAR, d, h), next: n.polar ? null : { h: n.rise, az: n.riseAz } }); }
   function measure() {                                                  // ტექსტისთვის წინასწარ ვტოვებთ ადგილს, რომ ეკრანი არ ხტოდეს
     const s = $('say'), h = s.querySelector('h2'), p = s.querySelector('p'), keep = [h.textContent, p.textContent]; s.style.minHeight = ''; s.className = st.level === 1 ? 'big' : '';
     let m = 0; const old = st.story; const see = w => { h.textContent = w[0]; p.textContent = w[1]; m = Math.max(m, s.offsetHeight); };
-    for (const a of asks) { st.story = a; see(words()); } st.story = null; for (const d of [14, 104, 195, 292, key.mar, key.jun, key.dec]) see(words(d)); st.story = old;
+    for (const a of asks) { st.story = a; see(words()); } st.story = null; for (const d of [14, 104, 195, 292, key.mar, key.jun, key.dec]) see(words(d)); for (const h of [7, 10, 16, 23]) see(liveWords(h, 14)); st.story = old;
     [h.textContent, p.textContent] = keep; s.style.minHeight = stacked() ? '' : m + 'px'; arrows();
   }
   function arrows() { const a = $('ask'), over = a.scrollWidth - a.clientWidth > 4 && !stacked(); $('askNext').hidden = !over || a.scrollLeft > a.scrollWidth - a.clientWidth - 8; $('askPrev').hidden = !over || a.scrollLeft < 8; }
@@ -78,16 +80,23 @@
   function setMode(m, user) { st.mode = m; if (user) st.auto = false; space.go(m, still ? .01 : 1.6); marks(); }
   function endStory() { if (st.story) { st.story = null; marks(); } }
   function play(what) {
-    st.play = st.play === what ? null : what; tween = null;
+    st.live = false; st.play = st.play === what ? null : what; tween = null;
     if (st.play === 'year') { if (!st.at && now.alt < 6) st.at = 'noon'; if (st.auto) setMode(st.at === 'rise' || st.at === 'set' ? 'above' : 'orbit'); look(); }
     if (st.play === 'day') { endStory(); if (st.at === 'noon' && !info.polar) st.hour = info.rise - 1; st.at = ''; if (st.auto) setMode('side'); look(); }
     st.moved = true; marks();
   }
   function toDay(d, sec, ahead) { const from = st.day, diff = ahead ? Sun.mod(d - from, N) : U.wrap(d - from, N); tween = { from, diff, t: 0, T: still ? .01 : sec ?? U.clamp(.9 + Math.abs(diff) / 95, 1, 2.8) }; }
-  function event(name) { endStory(); st.play = null; st.at = name; st.auto = true; setMode(name === 'noon' ? 'side' : 'above'); look(); marks(); }
+  /* ლაივი: დღევანდელი დღე და ახლანდელი საათი არჩეულ ქვეყანაში; ჩართული რჩება, სანამ თარიღს ან საათს არ შეცვლი */
+  function nowHere() { const x = (Date.now() - DAY0) / Sun.DAY, y = x + P.off[U.clamp(Math.floor(x), 0, N - 1)] / 24, d = Math.floor(y); return { day: Sun.mod(d, N), hour: (y - d) * 24 }; }
+  function live() {
+    if (st.live) { st.live = false; marks(); return; }
+    st.story = null; st.play = null; tween = null; swing = -1; st.at = ''; st.live = st.auto = st.moved = true; const n = nowHere(); if (Math.floor(st.day) !== n.day) toDay(n.day); setMode('side'); look(); marks();
+  }
+  function nowMarks() { const n = nowHere(), put = (id, v) => { const e = $(id)?.querySelector('.now'); if (e) e.style.left = v.toFixed(2) + '%'; }; put('keys', n.day / (N - 1) * 100); put('keysDay', n.hour / 24 * 100); }
+  function event(name) { endStory(); st.live = false; st.play = null; st.at = name; st.auto = true; setMode(name === 'noon' ? 'side' : 'above'); look(); marks(); }
   function ask(id) {
     const a = asks.find(x => x.id === id); if (st.story === a) { st.story = null; st.play = null; look(); marks(); return; }
-    st.story = a; st.play = null; st.auto = true; swing = 0; const g = a.go;
+    st.story = a; st.play = null; st.live = false; st.auto = true; swing = 0; const g = a.go;
     if (g.hour != null) { st.at = ''; st.hour = Sun.mod(year[g.day].noon - 12, 24); } else if (g.at) st.at = g.at;
     setMode(g.mode); if (g.day != null) toDay(g.day); if (g.play) st.play = g.play; look(); marks();
     if (stacked()) scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });              // ტელეფონზე ორივე ხედი ჩანს, ახსნა კი ქვემოდან ამოდის
@@ -97,7 +106,7 @@
     for (const [id, v] of [['evRise', 'rise'], ['evNoon', 'noon'], ['evSet', 'set']]) $(id).setAttribute('aria-pressed', st.at === v);
     for (const b of $('ask').children) b.setAttribute('aria-pressed', st.story?.id === b.dataset.id);
     for (const [id, v, t] of [['playYear', 'year', 'წელიწადი'], ['playDay', 'day', 'ერთი დღე']]) { const on = st.play === v, b = $(id); b.querySelector('path').setAttribute('d', on ? STOP : PLAY); b.setAttribute('aria-label', on ? `გაჩერება: ${t}` : `გაშვება: ${t}`); b.title = on ? 'გაჩერება' : 'გაშვება'; }
-    document.body.classList.toggle('story', !!st.story); dirty = true;
+    $('live')?.setAttribute('aria-pressed', st.live); document.body.classList.toggle('story', !!st.story); dirty = true;
   }
 
   /* ---------- ზომები ---------- */
@@ -126,9 +135,10 @@
     if (tween) { tween.t += dt; const k = U.clamp(tween.t / tween.T), e = k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2; st.day = Sun.mod(tween.from + tween.diff * e, N); if (k >= 1) tween = null; }
     info = Sun.day(P, YEAR, st.day);
     if (st.play === 'day') st.hour = Sun.mod(st.hour + dt * (now && now.alt < -9 ? 3.2 : 1.15), 24);
+    else if (st.live) { const n = nowHere(), d = U.wrap(n.hour - st.hour, 24); if (!tween) st.day = n.day; st.hour = Sun.mod(st.hour + d * (still || !booted || Math.abs(d) < .01 ? 1 : 1 - Math.exp(-dt * 4)), 24); }
     else if (st.at) { const h = st.at === 'noon' || info.polar ? info.noon : info[st.at], d = U.wrap(h - st.hour, 24); st.hour = Sun.mod(st.hour + d * (still || !booted ? 1 : 1 - Math.exp(-dt * 6)), 24); }
     now = Sun.at(P, YEAR, st.day, st.hour);
-    const g = st.story?.go, d = Math.floor(st.day), s = { ...now, day: st.day, month: md(st.day)[0], level: st.level, info, place: P, still, anchor: info.polar ? '' : st.at, beam: !!g?.beam, zenith: !!g?.zenith, angle: !!g?.angle, tip: !st.moved, touch, date: nom(d),
+    const g = st.story?.go, d = Math.floor(st.day), s = { ...now, flip: st.live && U.wrap(now.H, 360) > 0, day: st.day, month: md(st.day)[0], level: st.level, info, place: P, still, anchor: info.polar ? '' : st.at, beam: !!g?.beam, zenith: !!g?.zenith, angle: !!g?.angle, tip: !st.moved, touch, date: nom(d),
       altText: st.at === 'noon' ? (st.level === 3 ? T.deg(T.noon(P, info.dec).alt) : T.d0(T.noon(P, info.dec).alt)) : T.d0(now.alt), turns, names: box.b.w > 480 ? { jun: `ნაბუნიობა: ${nom(key.jun)}`, eq: `ბუნიობა: ${cut3(nom(key.mar))}, ${cut3(nom(key.sep))}`, dec: `ნაბუნიობა: ${nom(key.dec)}` } : { jun: 'ნაბუნიობა: ივნ', eq: 'ბუნიობა: მარ, სექ', dec: 'ნაბუნიობა: დეკ' } };
     space.update(s, dt); yard.update(s, dt);
     gl.clear(); for (const [v, b] of [[space, box.a], [yard, box.b]]) { gl.setViewport(b.x, box.H - b.b, b.w, b.h); gl.setScissor(b.x, box.H - b.b, b.w, b.h); gl.render(v.scene, v.cam); }
@@ -136,9 +146,9 @@
   }
   function ui(d, t) {
     const y = $('year'), h = $('hour'); if (document.activeElement !== y || st.play || tween) y.value = st.day; else if (Math.abs(y.value - st.day) > .3) y.value = st.day; h.value = st.hour;
-    const D = year[d], hm = clock(st.hour), k = [d, hm, st.level, P.id, st.at].join();
+    const D = year[d], hm = clock(st.hour), k = [d, hm, st.level, P.id, st.at, st.live].join();
     if (k !== seen) {
-      seen = k; const si = seasonOf(d); $('date').textContent = nom(d); $('sub').textContent = `${turns.find(t => t.day === d)?.name || (T.eq(P) ? 'თბილა მთელი წელი' : T.SEASON[si])}${st.level > 1 ? ', ' + hm : ''}${box.b?.w > 480 ? ', ' + P.city : ''}`;
+      seen = k; const si = seasonOf(d); $('date').textContent = nom(d); $('sub').textContent = `${turns.find(t => t.day === d)?.name || (T.eq(P) ? 'თბილა მთელი წელი' : T.SEASON[si])}${st.level > 1 || st.live ? ', ' + hm : ''}${box.b?.w > 480 ? ', ' + P.city : ''}`;
       y.setAttribute('aria-valuetext', nom(d)); h.setAttribute('aria-valuetext', hm);
       const put = (id, a, b, off) => { const e = $(id), [x, z] = [e.querySelector('b span'), e.lastElementChild]; if (x.textContent !== a) x.textContent = a; if (z.textContent !== b) z.textContent = b; e.disabled = !!off; };
       const tm = v => st.level > 1 ? ' ' + clock(v) : '', az = v => T.side(v) + (st.level === 3 ? `, ${T.d0(v)}` : '');
@@ -147,7 +157,8 @@
       put('evNoon', 'შუადღე' + tm(D.noon), D.polar && st.level < 3 ? (D.polar === 'day' ? 'მზე სულ ჩანს' : 'მზე არ ჩანს') : st.level === 1 ? 'ყველაზე მაღლა' : st.level === 2 ? `დღე ${T.lenS(D.len)}` : `სიმაღლე ${D.noonAlt < 0 ? '−' : ''}${T.deg(T.noon(P, D.dec).alt)}`);
       for (const b of $('seasons').children) b.setAttribute('aria-pressed', !T.eq(P) && b.textContent === T.SEASON[si]);
       const long = [$('date').textContent.length, $('sub').textContent.length, box.W, box.H].join();             // თარიღის ზომა, რომ ეზოს წარწერები არ დაეფაროს
-      if (long !== wide) { wide = long; const q = $('when').getBoundingClientRect(), o = $('yard').getBoundingClientRect(); yard.head({ x: q.left - o.left + q.width / 2, y: q.top - o.top + q.height / 2, w: q.width, h: q.height }); }
+      if (st.live) nowMarks();
+      if (long !== wide) { wide = long; const q = $('when').getBoundingClientRect(), o = $('yard').getBoundingClientRect(); yard.head([q, !stacked() && $('live')?.getBoundingClientRect()].filter(Boolean).map(q => ({ x: q.left - o.left + q.width / 2, y: q.top - o.top + q.height / 2, w: q.width, h: q.height }))); }
       for (const b of $('turns')?.children || []) b.setAttribute('aria-pressed', +b.dataset.d === d);
       dirty = true;
     }
@@ -179,11 +190,12 @@
     $('ask').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.id); };
     const turn = k => { const i = asks.indexOf(st.story), n = asks[(i + k + asks.length) % asks.length]; ask(n.id); }; $('stepNext').onclick = () => turn(1); $('stepPrev').onclick = () => turn(-1); $('stepOff').onclick = () => ask(st.story.id);
     $('ask').addEventListener('scroll', arrows, { passive: true }); for (const [id, s] of [['askNext', 1], ['askPrev', -1]]) $(id).onclick = () => $('ask').scrollBy({ left: s * $('ask').clientWidth * .7, behavior: still ? 'auto' : 'smooth' });
-    const freeYear = () => { tween = null; swing = -1; st.play = null; st.moved = true; if (st.story && st.story.go.day != null && !st.story.go.beam && !st.story.go.zenith && Math.abs(U.wrap(st.day - st.story.go.day, N)) > 20) endStory(); if (!st.at && now.alt < 4) st.at = 'noon'; if (st.auto && !st.story) { const m = st.at === 'rise' || st.at === 'set' ? 'above' : 'orbit'; if (m !== st.mode) { setMode(m); look(); } } marks(); };
+    if ($('live')) $('live').onclick = live; setInterval(nowMarks, 15000);
+    const freeYear = () => { st.live = false; tween = null; swing = -1; st.play = null; st.moved = true; if (st.story && st.story.go.day != null && !st.story.go.beam && !st.story.go.zenith && Math.abs(U.wrap(st.day - st.story.go.day, N)) > 20) endStory(); if (!st.at && now.alt < 4) st.at = 'noon'; if (st.auto && !st.story) { const m = st.at === 'rise' || st.at === 'set' ? 'above' : 'orbit'; if (m !== st.mode) { setMode(m); look(); } } marks(); };
     for (const id of ['seasons', 'turns']) if ($(id)) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { st.story = null; freeYear(); toDay(+b.dataset.d); } };
     $('year').oninput = e => { st.day = Math.min(N - .01, +e.target.value); freeYear(); };
     $('year').onkeydown = e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 30, PageDown: -30 }[e.key]; if (k) { e.preventDefault(); st.day = Sun.mod(Math.floor(st.day) + k, N); freeYear(); } };
-    const freeHour = () => { st.play = null; endStory(); const was = st.at; st.at = ''; st.moved = true; if (st.auto && st.mode !== 'side') setMode('side'); if (was === 'rise' || was === 'set') look(); marks(); };
+    const freeHour = () => { st.live = false; st.play = null; endStory(); const was = st.at; st.at = ''; st.moved = true; if (st.auto && st.mode !== 'side') setMode('side'); if (was === 'rise' || was === 'set') look(); marks(); };
     $('hour').oninput = e => { st.hour = Math.min(23.98, +e.target.value); freeHour(); };
     $('hour').onkeydown = e => { const k = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 2, PageDown: -2 }[e.key]; if (k) { e.preventDefault(); st.hour = Sun.mod(st.hour + k, 24); freeHour(); } };
 
