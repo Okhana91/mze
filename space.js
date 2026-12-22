@@ -239,18 +239,39 @@ function makeSpace(images, labelBox) {
     // წინა და უკანა მხარეს თარიღი დედამიწის გვერდით იწერება
     const back = Math.abs(Sun.cos(s.lam) + .1) > .32, boxes = []; if (A > .5) boxes.push(lab.put('here', P.clone().addScaledVector(north, -.11), cam, w, h, { a: (A - .5) * 2, dy: 6 }));
     else boxes.push(lab.put('here', tip, cam, w, h, { a: (facing > -.05 ? 1 : .45) * (1 - A * 2), dy: -16, top: safe.t * .6 }));
-    lab.set('now', s.date, 'now'); boxes.push(back ? lab.put('now', E, cam, w, h, { a: U.clamp(O * 2 - 1), dx: (ePx.x > .3 ? -1 : ePx.x < -.3 ? 1 : Sun.cos(s.lam) > 0 === ePx.x > .02 ? -1 : 1) * (eR + (short ? 50 : 66)), dy: Sun.cos(s.lam) > 0 ? 2 : eR * .55, bottom: safe.b }) : lab.put('now', E, cam, w, h, { a: U.clamp(O * 2 - 1), dy: eR + 13, bottom: safe.b * .55 }));
-    if (s.tip && O > .9 && !back) { lab.set('tip', s.touch ? 'გადამწიე თითით' : 'გადამწიე მაუსით', 'tag'); lab.put('tip', E, cam, w, h, { dy: eR + 41, bottom: safe.b * .55 }); } else lab.hide('tip');
+    // ბუნიობასთან ან ნაბუნიობასთან ახლოს მისი სახელი თარიღის ქვეშ იწერება
+    const sized = e => { if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; } return e; };
+    const by = s.turns.find(t => Math.abs(U.wrap(t.lam - s.lam, 360)) < 20), hit = by && by.day === Math.floor(s.day), tiny = w < 430;
+    const chip = sized(lab.set('now', by ? `${s.date}\n${hit ? (tiny ? by.word : w < 600 ? by.full.replace(' (', '\n(') : by.full) : `${by.word}: ${tiny ? by.date.replace(/([ა-ჰ]{3})[ა-ჰ]*$/, '$1') : by.date}`}` : s.date, by ? 'now two' : 'now')), more = by ? chip.h - 25 : 0;
+    const cx = (ePx.x > .3 ? -1 : ePx.x < -.3 ? 1 : Sun.cos(s.lam) > 0 === ePx.x > .02 ? -1 : 1) * (eR + chip.w / 2 + 6), nm = boxes[0], ex = (ePx.x * .5 + .5) * w, ey = (-ePx.y * .5 + .5) * h; let cy = Sun.cos(s.lam) > 0 ? 2 : eR * .55;
+    if (nm && Math.abs(nm.x - ex - cx) < (nm.w + chip.w) / 2 + 2 && Math.abs(nm.y - ey - cy) < (nm.h + chip.h) / 2 + 2) cy = nm.y - ey + (nm.h + chip.h) / 2 + 3;          // თარიღი ქვეყნის სახელს არ უნდა ფარავდეს
+    boxes.push(back ? lab.put('now', E, cam, w, h, { a: U.clamp(O * 2 - 1), dx: cx, dy: cy, bottom: safe.b }) : lab.put('now', E, cam, w, h, { a: U.clamp(O * 2 - 1), dy: eR + (by ? 10 : 13) + more / 2, bottom: safe.b * .55 }));
+    if (s.tip && O > .9 && !back) { lab.set('tip', s.touch ? 'გადამწიე თითით' : 'გადამწიე მაუსით', 'tag'); boxes.push(lab.put('tip', E, cam, w, h, { dy: eR + (by ? 37 : 41) + more, bottom: safe.b * .55 })); } else lab.hide('tip');
+    const free = (id, p, tries, o = {}) => {                                    // წარწერას იმ ადგილას სვამს, სადაც სხვას არ ეფარება
+      for (const [dx, dy] of tries) { const r = lab.put(id, p, cam, w, h, { ...o, dx, dy }); if (!r) return; if (!boxes.some(b => b && Math.abs(b.x - r.x) < (b.w + r.w) / 2 + 2 && Math.abs(b.y - r.y) < (b.h + r.h) / 2 + 1)) { boxes.push(r); return; } }
+      lab.hide(id);
+    };
+    // ორბიტის ოთხი მთავარი წერტილი: გვერდებზე წარწერა წრის შიგნითაა, წინ და უკან კი გარეთ. დედამიწას და მზეს შეძლებისდაგვარად არ ეფარება
+    const rt = V(1, 0, 0).applyQuaternion(cam.quaternion), fw = V(0, 0, -1).applyQuaternion(cam.quaternion), px = q => ({ x: (q.x * .5 + .5) * w, y: (-q.y * .5 + .5) * h }), size = (q, r) => r * h / (2 * Math.tan(cam.fov * D / 2) * cam.position.distanceTo(q));
+    const balls = [{ ...px(ePx), r: eR }, { ...px(pr.set(0, 0, 0).project(cam)), r: size(V(), SR) }], over = b => balls.some(o => Math.hypot(Math.max(0, Math.abs(b.x - o.x) - b.w / 2), Math.max(0, Math.abs(b.y - o.y) - b.h / 2)) < o.r);
+    const busy = b => boxes.some(o => o && Math.abs(o.x - b.x) < (o.w + b.w) / 2 + 2 && Math.abs(o.y - b.y) < (o.h + b.h) / 2 + 1), ceil = tiny ? safe.t - 14 : safe.t;
+    s.turns.forEach((t, i) => {
+      const id = 't' + i, p = onOrbit(t.lam), sx = p.dot(rt) / ORB, end = Math.abs(sx) > .72, two = '(მზებუდობა)'; if (O < .02 || t === by) { lab.hide(id); return; }
+      const text = tiny ? t.word : !end ? (t.solstice ? `${t.full}\n${t.date}` : `${t.name}, ${t.date}`) : w < 600 ? [t.word, t.solstice && two, t.date].filter(Boolean).join('\n') : `${t.name}\n${t.solstice ? two + ' ' : ''}${t.date}`;
+      const e = sized(lab.set(id, text, text.includes('\n') ? 'key' : 'key one')), g = size(p, .52) + 6, c = px(pr.copy(p).project(cam)), x = -Math.sign(sx) * (g + e.w / 2), v = p.dot(fw) < 0 ? 1 : -1, y = v * (g + e.h / 2), u = balls[0].y > c.y ? -1 : 1, z = u * (g + e.h / 2);
+      const tries = (end ? [[x, 0], [0, z], [x, u * e.h * .9], [0, -z], [x, -u * e.h * .9]] : [[0, y], [e.w * .6, y], [-e.w * .6, y], [0, y + v * e.h], [e.w * .6, y + v * e.h], [-e.w * .6, y + v * e.h]])
+        .map(([dx, dy]) => ({ dx, dy, x: U.clamp(c.x + dx, e.w / 2 + 6, w - e.w / 2 - 6), y: U.clamp(c.y + dy, e.h / 2 + 6 + ceil, h - e.h / 2 - 6 - safe.b), w: e.w, h: e.h }));
+      let n = tries.findIndex(b => !busy(b) && !over(b)); if (n < 0) n = tries.findIndex(b => !busy(b));
+      if (n !== e.slot) { e.slot = n; e.wait = s.still ? 0 : .16; lab.hide(id); }                 // ადგილს რომ იცვლის, ჯერ ქრება და მერე ჩნდება
+      if (n < 0) return; boxes.push(tries[n]); if (e.wait > 0) { e.wait -= dt; return; }
+      lab.put(id, p, cam, w, h, { a: O, dx: tries[n].dx, dy: tries[n].dy, top: ceil, bottom: safe.b });
+    });
     for (let m = 0; m < 12; m++) {
       const id = 'm' + m, p = onOrbit(monthLam[m], ORB - 2.95 + .7 * Math.abs(Sun.cos(monthLam[m]))), e = lab.set(id, short ? months[m].slice(0, 3) : months[m], 'mon'); pr.copy(p).project(cam); if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; }
       const dx = (pr.x - ePx.x) * w / 2, dy = (pr.y - ePx.y) * h / 2, x = (pr.x * .5 + .5) * w, y = (-pr.y * .5 + .5) * h, a = m === cm ? 0 : O * U.smooth(eR * .95, eR * 1.45, Math.hypot(dx, dy));
       const t = [0, -9, 9, -16, 16].find(d => !boxes.some(b => b && Math.abs(b.x - x) < (b.w + e.w) / 2 + 3 && Math.abs(b.y - y - d) < (b.h + e.h) / 2 - 2));
       if (a < .02 || t === undefined) lab.hide(id); else boxes.push(lab.put(id, p, cam, w, h, { a, dy: t, keep: false }));
     }
-    const free = (id, p, tries, o = {}) => {                                    // წარწერას იმ ადგილას სვამს, სადაც სხვას არ ეფარება
-      for (const [dx, dy] of tries) { const r = lab.put(id, p, cam, w, h, { ...o, dx, dy }); if (!r) return; if (!boxes.some(b => b && Math.abs(b.x - r.x) < (b.w + r.w) / 2 + 2 && Math.abs(b.y - r.y) < (b.h + r.h) / 2 + 1)) { boxes.push(r); return; } }
-      lab.hide(id);
-    };
     [['ჩრდილოეთი', 0], ['აღმოსავლეთი', 90], ['სამხრეთი', 180], ['დასავლეთი', 270]].forEach(([t, az], i) => { lab.set('c' + i, t, 'car');
       free('c' + i, P.clone().addScaledVector(nW, .06).addScaledVector(north, Sun.cos(az) * (az ? .53 : .60)).addScaledVector(east, Sun.sin(az) * .54), az % 180 ? [[0, 17], [0, -17]] : [[0, 0], [0, 18]], { a: Math.max(0, A * 2 - 1), bottom: safe.b * .5 }); });
     lab.set('axis', lv === 3 ? 'ღერძი: 23,4°' : 'დედამიწის ღერძი', 'tag');

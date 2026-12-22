@@ -29,11 +29,13 @@ const U = (() => {
   // წარწერები 3D წერტილებზე (ჩვეულებრივი ტექსტი, ამიტომ ყოველთვის მკაფიოა)
   function labels(box) {
     const all = new Map(), v = new THREE.Vector3();
+    // რამდენიმე ხაზის დროს პირველი ხაზი მსხვილია
+    const paint = (el, text) => { const [a, ...more] = text.split('\n'); if (!more.length) { el.textContent = a; return; } const b = document.createElement('b'); b.textContent = a; el.replaceChildren(b, ...more.flatMap((t, i) => i ? [document.createElement('br'), t] : [t])); };
     return {
       set(id, text, cls) {
         let e = all.get(id);
         if (!e) { const el = document.createElement('span'); box.append(el); e = { el, w: 0, h: 0, on: false }; all.set(id, e); }
-        if (e.text !== text || e.cls !== cls) { e.text = text; e.cls = cls; e.el.textContent = text; e.el.className = cls || ''; e.w = 0; }
+        if (e.text !== text || e.cls !== cls) { e.text = text; e.cls = cls; paint(e.el, text); e.el.className = cls || ''; e.w = 0; }
         return e;
       },
       // p: წერტილი; dx, dy: წანაცვლება პიქსელებში; a: გამჭვირვალობა

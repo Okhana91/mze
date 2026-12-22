@@ -323,7 +323,7 @@ function makeYard(labelBox) {
   }
 
   /* ---------- კამერა ---------- */
-  let w = 1, h = 1, safe = { t: 0, r: 0, b: 0, l: 0 }, look = 180, lookT = 180, lift = 0, liftT = 0; const user = { yaw: 0, pitch: 0, zoom: 1 };
+  let w = 1, h = 1, safe = { t: 0, r: 0, b: 0, l: 0 }, look = 180, lookT = 180, lift = 0, liftT = 0, header = null; const user = { yaw: 0, pitch: 0, zoom: 1 };
   const pts = []; for (let a = 0; a < 360; a += 15) pts.push(U.dir(a, 0, R + .5).setY(-.35)); for (const a of [0, 90, 180, 270]) pts.push(U.dir(a, 55, R + .3)); pts.push(V(0, R + .55, 0));
   const turned = () => Math.abs(U.wrap(lookT - (lat.value < 0 ? 0 : 180), 360)) > 40;                 // ეზო გვერდზეა შებრუნებული
   function placeCam(dt) {
@@ -380,10 +380,10 @@ function makeYard(labelBox) {
     /* წარწერები: ჯერ ამოსვლა და ჩასვლა, მერე დანარჩენი, რომ ერთმანეთს არ დაეფაროს */
     const boxes = [], foot = safe.b + 1, clash = (x, y, bw, bh) => boxes.some(b => b && Math.abs(b.x - x) < (b.w + bw) / 2 + 2 && Math.abs(b.y - y) < (b.h + bh) / 2 + 1);
     const place = (id, text, cls, at3, tries, o = {}) => {                       // პირველი თავისუფალი ადგილი; თუ არ არის, წარწერა იმალება
-      const e = lab.set(id, text, cls); if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; } if ((o.a ?? 1) < .02) { lab.hide(id); return; }
+      const e = lab.set(id, text, cls); if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; } if ((o.a ?? 1) < .02) { lab.hide(id); return false; }
       const v = at3.clone().project(cam), dx = o.dx || 0, x = U.clamp((v.x * .5 + .5) * w + dx, e.w / 2 + 6, w - e.w / 2 - 6);
-      for (const dy of tries) { const y = U.clamp((-v.y * .5 + .5) * h + dy, e.h / 2 + 6 + (o.top || 0), h - e.h / 2 - 6 - foot); if (!clash(x, y, e.w, e.h)) { boxes.push(lab.put(id, at3, cam, w, h, { dx, dy, a: o.a ?? 1, bottom: foot, top: o.top || 0 })); return; } }
-      lab.hide(id);
+      for (const dy of tries) { const y = U.clamp((-v.y * .5 + .5) * h + dy, e.h / 2 + 6 + (o.top || 0), h - e.h / 2 - 6 - foot); if (!clash(x, y, e.w, e.h)) { boxes.push(lab.put(id, at3, cam, w, h, { dx, dy, a: o.a ?? 1, bottom: foot, top: o.top || 0 })); return true; } }
+      lab.hide(id); return false;
     };
     if (sunG.visible) boxes.push({ x: (q.x * .5 + .5) * w, y: (-q.y * .5 + .5) * h, w: 30, h: 30 });
     if (pol) { lab.hide('rise'); lab.hide('set'); } else {
@@ -393,8 +393,10 @@ function makeYard(labelBox) {
     if (altG.visible && lv > 1) { lab.set('alt', s.altText, 'deg'); boxes.push(lab.put('alt', U.dir(s.az, s.alt * .5, 3.5), cam, w, h, {})); } else if (lv === 3 && s.alt > 1 && !fr && !fs) { lab.set('alt', s.altText, 'arc'); boxes.push(lab.put('alt', p, cam, w, h, { dx: 50 })); } else lab.hide('alt');
     if (s.zenith) place('zen', w > 520 ? 'ზენიტი: ზუსტად თავზე' : 'ზენიტი', 'tag', V(0, R + .1, 0), w > 520 ? [-16, 22] : [8, 24, 40], { dx: w > 520 ? 0 : -50 }); else lab.hide('zen');
     [['ჩრდილოეთი', 0], ['აღმოსავლეთი', 90], ['სამხრეთი', 180], ['დასავლეთი', 270]].forEach(([t, az], i) => { const e = U.dir(az, 0, R + .1), far = e.dot(cam.position) < 0; place('c' + i, t, 'car ink', e, far ? (w < 520 ? [-23, -36, 12, -62] : [-13, 12, -38, -62, -72]) : [17, -10, -34]); });
+    if (header) boxes.push(header);                                              // თარიღი ზედა კუთხეში
     for (const [id, dec, t] of [['r6', 23.44, s.names.jun], ['r3', 0, s.names.eq], ['r12', -23.44, s.names.dec]]) {
-      const al = 90 - Math.abs(s.place.lat - dec); place(id, t, 'arc', arcAt(dec, s.place.lat < 0 ? -30 : 30), [-12], { dx: 26, a: lv > 1 && al > 6 && !fr && !fs && !bm && !s.zenith && !turned() ? U.smooth(2.5, 6, Math.abs(s.dec - dec)) : 0 });
+      const al = 90 - Math.abs(s.place.lat - dec), sd = s.place.lat < 0 ? -30 : 30, o = { dx: 26, a: lv > 1 && al > 6 && !fr && !fs && !bm && !s.zenith && !turned() ? U.smooth(2.5, 6, Math.abs(s.dec - dec)) : 0 };
+      place(id, t, 'arc', arcAt(dec, sd), [-12], o) || place(id, t, 'arc', arcAt(dec, -sd), [-12, -24, -36], { ...o, dx: -26, top: safe.head || 0 });                    // თუ მარჯვნივ ადგილი არ არის, მარცხნივ იწერება
     }
   }
 
@@ -402,6 +404,7 @@ function makeYard(labelBox) {
     scene, cam, update, drawRing,
     size(W, H, s, edge) { w = W; h = H; safe = s; sky.edge.value.set(edge.x, edge.y); U.shift(cam, W, H, s); cam.updateProjectionMatrix(); lab.stale(); },
     stale() { lab.stale(); },
+    head(b) { header = b; },
     px(v) { fSnow.px.value = fPetal.px.value = fLeaf.px.value = v; },
     face(az, up = 0, now = false) { lookT = az; liftT = up; user.yaw = user.pitch = 0; user.zoom = 1; if (now) { look = az; lift = up; } },
     turn(dx, dy) { user.yaw += dx * .35; user.pitch = U.clamp(user.pitch + dy * .25, -40, 50); },

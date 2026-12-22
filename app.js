@@ -12,7 +12,7 @@
   const monthStart = m => (Date.UTC(YEAR, m, 1) - DAY0) / Sun.DAY;
 
   const st = { day: Math.floor((Date.UTC(YEAR, today.getMonth(), today.getDate()) - DAY0) / Sun.DAY), hour: 12, at: 'noon', level: 2, place: 'ge', mode: 'orbit', auto: true, story: null, play: null, moved: false };
-  let sharp = 2, P, year = [], key = {}, asks = [], info, now, tween = null, space, yard, gl, box = {}, booted = false, dirty = true;
+  let sharp = 2, P, year = [], key = {}, asks = [], info, now, tween = null, space, yard, gl, box = {}, booted = false, dirty = true, turns = [];
 
   /* სეზონი თვის მიხედვით; სამხრეთ ნახევარსფეროში პირიქითაა, ეკვატორთან კი სულ თბილა */
   const seasonOf = (d, p = P) => { const s = Math.floor((md(Sun.mod(d, N))[0] + 1) % 12 / 3); return p.lat < 0 ? (s + 2) % 4 : s; };
@@ -22,6 +22,7 @@
     P = PLACES.find(p => p.id === id) || PLACES[0]; st.place = P.id; P.off = P.off || Sun.offsets(P.tz, YEAR);
     year = []; for (let d = 0; d < N; d++) year.push(Sun.day(P, YEAR, d));
     key = Sun.keyDays(P, YEAR);
+    turns = ['mar', 'jun', 'sep', 'dec'].map((k, i) => { const word = i % 2 ? 'ნაბუნიობა' : 'ბუნიობა', name = T.turn(P, i); return { day: key[k], lam: i * 90, date: nom(key[k]), solstice: i % 2 === 1, word, name, full: name + (i % 2 ? ' (მზებუდობა)' : '') }; });
     // დღეები, როცა შუადღის მზე თავზეა ყველაზე ახლოს (ცხელი სარტყლისთვის)
     const peaks = []; for (let d = 0; d < N; d++) { const a = year[d].noonAlt; if (a > 89 && a >= year[(d + N - 1) % N].noonAlt && a > year[(d + 1) % N].noonAlt) peaks.push(d); }
     asks = T.questions({ p: P, key, on: d => year[Math.floor(d)], dat, nom, zenith: peaks.length > 1 ? peaks : [peaks[0] ?? key.jun, peaks[0] ?? key.jun] });
@@ -40,6 +41,10 @@
     const g = []; for (let i = 0; i < 5; i++) { const [a, b] = seg(i), c = T.eq(P) ? LINE[2] : LINE[seasonOf((a + b) / 2)], e = 1.6; g.push(`${c} ${i ? a / N * 100 + e : 0}%`, `${c} ${i < 4 ? b / N * 100 - e : 100}%`); }
     $('yearBar').style.backgroundImage = `linear-gradient(90deg,${g.join(',')})`;
     $('months').innerHTML = MON.map((m, i) => `<span style="left:${(monthStart(i) + monthStart(i + 1)) / 2 / N * 100}%">${m.slice(0, 3)}</span>`).join('');
+    // ბუნიობა და ნაბუნიობა წლის ხაზზე: ნიშანი ზუსტ დღეზე და წარწერა თვეების ქვეშ
+    const at = t => `style="left:${(t.day / (N - 1) * 100).toFixed(2)}%"`, tk = $('keys'), tw = $('turns');
+    if (tk) tk.innerHTML = turns.map(t => `<i ${at(t)}></i>`).join('');
+    if (tw) tw.innerHTML = turns.map(t => `<button ${at(t)} data-d="${t.day}" title="${t.full}, ${t.date}" aria-label="${t.full}, ${t.date}">${t.word}</button>`).join('');
   }
   const SKYBAR = [[-18, [16, 27, 66]], [-6, [58, 66, 122]], [-1, [255, 150, 92]], [6, [255, 214, 120]], [25, [150, 212, 250]], [70, [92, 182, 246]]];
   function dayBar() {
@@ -106,13 +111,14 @@
     const wideA = a.w / a.h > 1.55 && !small;
     space.size(a.w, a.h, { t: (wideA ? head.b * .55 : head.b) - a.y + (small ? 12 : 4), b: a.y + a.h - mode.y + 2, l: 10, r: 10 });
     const roomy = b.w / b.h > 1.02;
-    yard.size(b.w, b.h, { t: roomy ? 34 : small ? 20 : Math.min(when.b - b.y + 14, b.h * .24), b: b.y + b.h - ev.y + (small ? 0 : 6), l: small ? 8 : 16, r: small ? 8 : 16 }, { x: small ? 0 : 1, y: small ? 1 : 0 });
+    yard.size(b.w, b.h, { t: roomy ? 34 : small ? 20 : Math.min(when.b - b.y + 14, b.h * .24), b: b.y + b.h - ev.y + (small ? 0 : 6), l: small ? 8 : 16, r: small ? 8 : 16, head: when.b - b.y }, { x: small ? 0 : 1, y: small ? 1 : 0 });
     yard.px(b.h * gl.getPixelRatio() / (2 * Math.tan(14 * Math.PI / 180)));
-    if (booted) step(0, performance.now());
+    seen = ''; if (booted) step(0, performance.now());
   }
 
   /* ---------- ყოველი კადრი ---------- */
-  let last = 0, seen = '', barDay = -1, swing = -1;
+  let last = 0, wide = '', seen = '', barDay = -1, swing = -1;
+  const cut3 = s => box.b.w > 600 ? s : s.replace(/([ა-ჰ]{3})[ა-ჰ]*$/, '$1');                 // ვიწრო ეკრანზე „20 მარტი“ → „20 მარ“
   function step(dt, t) {
     // „რატომ ცივა ზამთარში“: ზამთრიდან ზაფხულამდე და უკან, სანამ ვინმე ხაზს არ შეეხება
     if (st.story?.go.to != null && swing >= 0 && !tween && !st.play && !still) { swing += dt; if (swing > 2.8) { const g = st.story.go; swing = 0; toDay(Math.abs(U.wrap(st.day - g.day, N)) < 3 ? g.to : g.day, 5, true); } }
@@ -123,7 +129,7 @@
     else if (st.at) { const h = st.at === 'noon' || info.polar ? info.noon : info[st.at], d = U.wrap(h - st.hour, 24); st.hour = Sun.mod(st.hour + d * (still || !booted ? 1 : 1 - Math.exp(-dt * 6)), 24); }
     now = Sun.at(P, YEAR, st.day, st.hour);
     const g = st.story?.go, d = Math.floor(st.day), s = { ...now, day: st.day, month: md(st.day)[0], level: st.level, info, place: P, still, anchor: info.polar ? '' : st.at, beam: !!g?.beam, zenith: !!g?.zenith, angle: !!g?.angle, tip: !st.moved, touch, date: nom(d),
-      altText: st.at === 'noon' ? (st.level === 3 ? T.deg(T.noon(P, info.dec).alt) : T.d0(T.noon(P, info.dec).alt)) : T.d0(now.alt), names: box.b.w > 480 ? { jun: nom(key.jun), eq: `${nom(key.mar)}, ${nom(key.sep)}`, dec: nom(key.dec) } : { jun: 'ივნისი', eq: 'მარტი, სექტემბერი', dec: 'დეკემბერი' } };
+      altText: st.at === 'noon' ? (st.level === 3 ? T.deg(T.noon(P, info.dec).alt) : T.d0(T.noon(P, info.dec).alt)) : T.d0(now.alt), turns, names: box.b.w > 480 ? { jun: `ნაბუნიობა: ${nom(key.jun)}`, eq: `ბუნიობა: ${cut3(nom(key.mar))}, ${cut3(nom(key.sep))}`, dec: `ნაბუნიობა: ${nom(key.dec)}` } : { jun: 'ნაბუნიობა: ივნ', eq: 'ბუნიობა: მარ, სექ', dec: 'ნაბუნიობა: დეკ' } };
     space.update(s, dt); yard.update(s, dt);
     gl.clear(); for (const [v, b] of [[space, box.a], [yard, box.b]]) { gl.setViewport(b.x, box.H - b.b, b.w, b.h); gl.setScissor(b.x, box.H - b.b, b.w, b.h); gl.render(v.scene, v.cam); }
     ui(d, t);
@@ -132,7 +138,7 @@
     const y = $('year'), h = $('hour'); if (document.activeElement !== y || st.play || tween) y.value = st.day; else if (Math.abs(y.value - st.day) > .3) y.value = st.day; h.value = st.hour;
     const D = year[d], hm = clock(st.hour), k = [d, hm, st.level, P.id, st.at].join();
     if (k !== seen) {
-      seen = k; const si = seasonOf(d); $('date').textContent = nom(d); $('sub').textContent = `${T.eq(P) ? 'თბილა მთელი წელი' : T.SEASON[si]}${st.level > 1 ? ', ' + hm : ''}${box.b?.w > 480 ? ', ' + P.city : ''}`;
+      seen = k; const si = seasonOf(d); $('date').textContent = nom(d); $('sub').textContent = `${turns.find(t => t.day === d)?.name || (T.eq(P) ? 'თბილა მთელი წელი' : T.SEASON[si])}${st.level > 1 ? ', ' + hm : ''}${box.b?.w > 480 ? ', ' + P.city : ''}`;
       y.setAttribute('aria-valuetext', nom(d)); h.setAttribute('aria-valuetext', hm);
       const put = (id, a, b, off) => { const e = $(id), [x, z] = [e.querySelector('b span'), e.lastElementChild]; if (x.textContent !== a) x.textContent = a; if (z.textContent !== b) z.textContent = b; e.disabled = !!off; };
       const tm = v => st.level > 1 ? ' ' + clock(v) : '', az = v => T.side(v) + (st.level === 3 ? `, ${T.d0(v)}` : '');
@@ -140,6 +146,9 @@
       else { put('evRise', 'ამოდის' + tm(D.rise), az(D.riseAz)); put('evSet', 'ჩადის' + tm(D.set), az(D.setAz)); }
       put('evNoon', 'შუადღე' + tm(D.noon), D.polar && st.level < 3 ? (D.polar === 'day' ? 'მზე სულ ჩანს' : 'მზე არ ჩანს') : st.level === 1 ? 'ყველაზე მაღლა' : st.level === 2 ? `დღე ${T.lenS(D.len)}` : `სიმაღლე ${D.noonAlt < 0 ? '−' : ''}${T.deg(T.noon(P, D.dec).alt)}`);
       for (const b of $('seasons').children) b.setAttribute('aria-pressed', !T.eq(P) && b.textContent === T.SEASON[si]);
+      const long = [$('date').textContent.length, $('sub').textContent.length, box.W, box.H].join();             // თარიღის ზომა, რომ ეზოს წარწერები არ დაეფაროს
+      if (long !== wide) { wide = long; const q = $('when').getBoundingClientRect(), o = $('yard').getBoundingClientRect(); yard.head({ x: q.left - o.left + q.width / 2, y: q.top - o.top + q.height / 2, w: q.width, h: q.height }); }
+      for (const b of $('turns')?.children || []) b.setAttribute('aria-pressed', +b.dataset.d === d);
       dirty = true;
     }
     if (Math.abs(barDay - st.day) > .8 || barDay < 0 || dirty) { barDay = st.day; dayBar(); tint(); }
@@ -171,7 +180,7 @@
     const turn = k => { const i = asks.indexOf(st.story), n = asks[(i + k + asks.length) % asks.length]; ask(n.id); }; $('stepNext').onclick = () => turn(1); $('stepPrev').onclick = () => turn(-1); $('stepOff').onclick = () => ask(st.story.id);
     $('ask').addEventListener('scroll', arrows, { passive: true }); for (const [id, s] of [['askNext', 1], ['askPrev', -1]]) $(id).onclick = () => $('ask').scrollBy({ left: s * $('ask').clientWidth * .7, behavior: still ? 'auto' : 'smooth' });
     const freeYear = () => { tween = null; swing = -1; st.play = null; st.moved = true; if (st.story && st.story.go.day != null && !st.story.go.beam && !st.story.go.zenith && Math.abs(U.wrap(st.day - st.story.go.day, N)) > 20) endStory(); if (!st.at && now.alt < 4) st.at = 'noon'; if (st.auto && !st.story) { const m = st.at === 'rise' || st.at === 'set' ? 'above' : 'orbit'; if (m !== st.mode) { setMode(m); look(); } } marks(); };
-    $('seasons').onclick = e => { const b = e.target.closest('button'); if (b) { st.story = null; freeYear(); toDay(+b.dataset.d); } };
+    for (const id of ['seasons', 'turns']) if ($(id)) $(id).onclick = e => { const b = e.target.closest('button'); if (b) { st.story = null; freeYear(); toDay(+b.dataset.d); } };
     $('year').oninput = e => { st.day = Math.min(N - .01, +e.target.value); freeYear(); };
     $('year').onkeydown = e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 30, PageDown: -30 }[e.key]; if (k) { e.preventDefault(); st.day = Sun.mod(Math.floor(st.day) + k, N); freeYear(); } };
     const freeHour = () => { st.play = null; endStory(); const was = st.at; st.at = ''; st.moved = true; if (st.auto && st.mode !== 'side') setMode('side'); if (was === 'rise' || was === 'set') look(); marks(); };
