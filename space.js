@@ -178,7 +178,7 @@ function makeSpace(images, labelBox) {
   }
 
   /* კამერა: orbit = მთელი გზა, side = დედამიწა გვერდიდან, above = ქვეყნის თავზე */
-  let w = 1, h = 1, safe = { t: 0, r: 0, b: 0, l: 0 }, mode = 'orbit', prev = 'orbit', k = 1, dur = 1.6, flip = 1;
+  let w = 1, h = 1, safe = { t: 0, r: 0, b: 0, l: 0 }, mode = 'orbit', prev = 'orbit', k = 1, dur = 1.6, flip = 1, room = 1.12;
   const user = { yaw: 0, pitch: 0, zoom: 1 }, E = V(), S = V(), P = V(), nW = V(), north = V(), east = V();
   const ringPts = []; for (let i = 0; i < 24; i++) { const q = onOrbit(i * 15, ORB + ER * .95); ringPts.push(q.clone().setY(ER * .8), q.clone().setY(-ER * .8)); }
   function view(m) {
@@ -189,7 +189,7 @@ function makeSpace(images, labelBox) {
     } else if (m === 'side') {
       const q = new THREE.Vector3().crossVectors(S, Y); d = q.multiplyScalar(Math.cos(.2) * flip).addScaledVector(S, Math.sin(.2) + (1 - flip * flip) * .8).normalize().multiplyScalar(Math.cos(.22)).addScaledVector(Y, Math.sin(.22));      // flip: ლაივში კამერა იმ მხარესაა, საიდანაც ქვეყანა ჩანს
       tg = E.clone().addScaledVector(S, 1.0); const a = V(0, Math.cos(EPS), -Math.sin(EPS)).multiplyScalar(ER * 1.5);
-      pts = [E.clone().addScaledVector(a, 1.24), E.clone().sub(a), E.clone().addScaledVector(S, -ER * 1.12), E.clone().addScaledVector(S, ER * 2.5), E.clone().addScaledVector(Y, ER * 1.45), E.clone().addScaledVector(Y, -ER * 1.45)];
+      pts = [E.clone().addScaledVector(a, 1.24), E.clone().sub(a), E.clone().addScaledVector(S, -ER * room), E.clone().addScaledVector(S, ER * 2.5), E.clone().addScaledVector(Y, ER * 1.45), E.clone().addScaledVector(Y, -ER * 1.45)];
     } else {
       d = nW.clone().multiplyScalar(Math.cos(.26)).addScaledVector(north, -Math.sin(.26)); up = north; tg = P.clone();
       pts = []; for (let i = 0; i < 12; i++) pts.push(P.clone().addScaledVector(north, .63 * Math.cos(i * Math.PI / 6)).addScaledVector(east, .63 * Math.sin(i * Math.PI / 6)));
@@ -204,7 +204,7 @@ function makeSpace(images, labelBox) {
   }
 
   function update(s, dt) {
-    time.value += s.still ? 0 : dt; flip = s.still || mode !== 'side' ? (s.flip ? -1 : 1) : U.damp(flip, s.flip ? -1 : 1, 3, dt);
+    time.value += s.still ? 0 : dt; flip = s.still || mode !== 'side' ? (s.flip ? -1 : 1) : U.damp(flip, s.flip ? -1 : 1, 3, dt); room = s.still ? (s.live ? 1.36 : 1.12) : U.damp(room, s.live ? 1.36 : 1.12, 3, dt);      // ლაივში ღამის მხარესაც უნდა დაეტიოს ქვეყნის ნიშანი
     E.copy(onOrbit(s.lam)); S.copy(E).multiplyScalar(-1 / ORB); earth.position.copy(E); eu.sun.value.copy(S);
     spin.rotation.y = s.gst * D; rays.position.copy(E); rays.rotation.y = Math.atan2(-S.z, S.x);
     eu.wN.value = .5 + .5 * Math.cos((s.day - 31) / 365 * 6.2832);

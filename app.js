@@ -9,6 +9,7 @@
   const md = d => { const t = new Date(DAY0 + Math.floor(d) * Sun.DAY); return [t.getUTCMonth(), t.getUTCDate()]; };
   const nom = d => { const [m, x] = md(d); return `${x} ${MON[m]}`; }, dat = d => { const [m, x] = md(d); return `${x} ${DAT[m]}`; };
   const clock = h => { const m = Math.round(Sun.mod(h, 24) * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const tick = h => clock(Math.floor(h * 60 + 1e-3) / 60);                                  // ლაივის საათი: წუთი არ მრგვალდება, ხელის საათს ემთხვევა
   const monthStart = m => (Date.UTC(YEAR, m, 1) - DAY0) / Sun.DAY;
 
   const st = { day: Math.floor((Date.UTC(YEAR, today.getMonth(), today.getDate()) - DAY0) / Sun.DAY), hour: 12, at: 'noon', level: 2, place: 'ge', mode: 'orbit', auto: true, story: null, play: null, live: false, moved: false };
@@ -56,7 +57,7 @@
   function drawAsk() { $('ask').innerHTML = asks.map(a => `<button data-id="${a.id}" aria-pressed="${st.story?.id === a.id}">${a.q}</button>`).join(''); }
   const about = d => ({ p: P, lv: st.level, info: year[d], si: seasonOf(d), day: d, key });
   const words = d => st.story ? [st.story.q, st.story.a[st.level - 1]] : st.live && d == null ? liveWords() : T.now(about(d ?? Math.floor(st.day)));
-  function liveWords(h = st.hour, d = Math.floor(st.day)) { const i = year[d], n = !i.polar && h < i.rise ? i : year[(d + 1) % N]; return T.live({ ...about(d), hour: h, hm: clock(h), clock, a: Sun.at(P, YEAR, d, h), next: n.polar ? null : { h: n.rise, az: n.riseAz } }); }
+  function liveWords(h = st.hour, d = Math.floor(st.day)) { const i = year[d], n = !i.polar && h < i.rise ? i : year[(d + 1) % N]; return T.live({ ...about(d), hour: h, hm: tick(h), clock, a: Sun.at(P, YEAR, d, h), next: n.polar ? null : { h: n.rise, az: n.riseAz } }); }
   function measure() {                                                  // ტექსტისთვის წინასწარ ვტოვებთ ადგილს, რომ ეკრანი არ ხტოდეს
     const s = $('say'), h = s.querySelector('h2'), p = s.querySelector('p'), keep = [h.textContent, p.textContent]; s.style.minHeight = ''; s.className = st.level === 1 ? 'big' : '';
     let m = 0; const old = st.story; const see = w => { h.textContent = w[0]; p.textContent = w[1]; m = Math.max(m, s.offsetHeight); };
@@ -138,7 +139,7 @@
     else if (st.live) { const n = nowHere(), d = U.wrap(n.hour - st.hour, 24); if (!tween) st.day = n.day; st.hour = Sun.mod(st.hour + d * (still || !booted || Math.abs(d) < .01 ? 1 : 1 - Math.exp(-dt * 4)), 24); }
     else if (st.at) { const h = st.at === 'noon' || info.polar ? info.noon : info[st.at], d = U.wrap(h - st.hour, 24); st.hour = Sun.mod(st.hour + d * (still || !booted ? 1 : 1 - Math.exp(-dt * 6)), 24); }
     now = Sun.at(P, YEAR, st.day, st.hour);
-    const g = st.story?.go, d = Math.floor(st.day), s = { ...now, flip: st.live && U.wrap(now.H, 360) > 0, day: st.day, month: md(st.day)[0], level: st.level, info, place: P, still, anchor: info.polar ? '' : st.at, beam: !!g?.beam, zenith: !!g?.zenith, angle: !!g?.angle, tip: !st.moved, touch, date: nom(d),
+    const g = st.story?.go, d = Math.floor(st.day), s = { ...now, live: st.live, flip: st.live && U.wrap(now.H, 360) > 0, day: st.day, month: md(st.day)[0], level: st.level, info, place: P, still, anchor: info.polar ? '' : st.at, beam: !!g?.beam, zenith: !!g?.zenith, angle: !!g?.angle, tip: !st.moved, touch, date: nom(d),
       altText: st.at === 'noon' ? (st.level === 3 ? T.deg(T.noon(P, info.dec).alt) : T.d0(T.noon(P, info.dec).alt)) : T.d0(now.alt), turns, names: box.b.w > 480 ? { jun: `ნაბუნიობა: ${nom(key.jun)}`, eq: `ბუნიობა: ${cut3(nom(key.mar))}, ${cut3(nom(key.sep))}`, dec: `ნაბუნიობა: ${nom(key.dec)}` } : { jun: 'ნაბუნიობა: ივნ', eq: 'ბუნიობა: მარ, სექ', dec: 'ნაბუნიობა: დეკ' } };
     space.update(s, dt); yard.update(s, dt);
     gl.clear(); for (const [v, b] of [[space, box.a], [yard, box.b]]) { gl.setViewport(b.x, box.H - b.b, b.w, b.h); gl.setScissor(b.x, box.H - b.b, b.w, b.h); gl.render(v.scene, v.cam); }
@@ -146,7 +147,7 @@
   }
   function ui(d, t) {
     const y = $('year'), h = $('hour'); if (document.activeElement !== y || st.play || tween) y.value = st.day; else if (Math.abs(y.value - st.day) > .3) y.value = st.day; h.value = st.hour;
-    const D = year[d], hm = clock(st.hour), k = [d, hm, st.level, P.id, st.at, st.live].join();
+    const D = year[d], hm = st.live ? tick(st.hour) : clock(st.hour), k = [d, hm, st.level, P.id, st.at, st.live].join();
     if (k !== seen) {
       seen = k; const si = seasonOf(d); $('date').textContent = nom(d); $('sub').textContent = `${turns.find(t => t.day === d)?.name || (T.eq(P) ? 'თბილა მთელი წელი' : T.SEASON[si])}${st.level > 1 || st.live ? ', ' + hm : ''}${box.b?.w > 480 ? ', ' + P.city : ''}`;
       y.setAttribute('aria-valuetext', nom(d)); h.setAttribute('aria-valuetext', hm);
