@@ -74,17 +74,17 @@ const U = (() => {
   const moonMap = { value: null };
   function moonDisc(back = 0) {
     if (!moonMap.value) { moonMap.value = new THREE.DataTexture(new Uint8Array([176, 174, 170, 255]), 1, 1); moonMap.value.needsUpdate = true; }
-    const u = { map: moonMap, L: { value: new THREE.Vector3(0, 0, 1) }, roll: { value: 0 }, day: { value: 0 }, a: { value: 1 }, back: { value: back }, rim: { value: .3 }, see: { value: 0 } };          // see: დღისით ბნელი ნაწილიც ოდნავ ჩანდეს, რომ ნამგალი გაირჩეს
+    const u = { map: moonMap, L: { value: new THREE.Vector3(0, 0, 1) }, roll: { value: 0 }, day: { value: 0 }, a: { value: 1 }, back: { value: back }, rim: { value: .3 }, see: { value: 0 }, dim: { value: 1 } };          // see: დღისით ბნელი ნაწილიც ოდნავ ჩანდეს, რომ ნამგალი გაირჩეს
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 L;uniform float roll,day,a,back,rim,see;varying vec2 q;
+      fragmentShader: `uniform sampler2D map;uniform vec3 L;uniform float roll,day,a,back,rim,see,dim;varying vec2 q;
         void main(){float r=length(q),w=fwidth(r)*1.1,disc=1.-smoothstep(1.-w,1.+w*.2,r),z=sqrt(max(0.,1.-min(r*r,1.))),c=cos(roll),s=sin(roll);
           vec2 k=vec2(c*q.x-s*q.y,s*q.x+c*q.y)/max(1.,r);vec3 m=texture2D(map,vec2(atan(k.x,max(z,1e-3))/6.283185+.5,asin(clamp(k.y,-1.,1.))/3.141593+.5)).rgb;
           float d=dot(vec3(q/max(1.,r),z),L),lit=smoothstep(-.035,.11,d);
           vec3 o=m*lit*(1.45+.25*sqrt(max(d,0.)))+m*vec3(.020,.027,.046)*(1.-lit)*(1.-day);o=mix(o,vec3(1.)*(.80+.30*m.r),day*mix(.62,.85,see)*lit);
           o=mix(o,vec3(.035,.12,.34),day*see*(1.-lit));float A=disc*mix(1.,mix(see*.55,1.,lit),day),e=(1.-smoothstep(w,w*2.4,abs(r-1.+w)))*rim*(1.-lit);o=mix(o,vec3(.72,.80,1.),e*(1.-A*.35));A=max(A,e);
           float b=back*(1.-smoothstep(1.24-w,1.24,r)),g=back*(1.-smoothstep(w,w*2.2,abs(r-1.24+w)))*.55;vec3 B=mix(vec3(.0018,.0028,.0085),vec3(.55,.66,1.),g);
-          gl_FragColor=vec4(mix(B,o,A),max(A,b*.94)*a);
+          gl_FragColor=vec4(mix(B,o,A)*dim,max(A,b*.94)*a);
           #include <colorspace_fragment>
         }` })); return { mesh: m, u };
   }

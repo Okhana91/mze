@@ -349,8 +349,9 @@ function makeSpace(images, labelBox) {
       const r = lab.put(id, p, cam, w, h, { a: o.a, dx, dy, top: o.top || 0, bottom: o.bottom || 0 }); if (r) boxes.push(m); return r;
     };
     const back = Math.abs(Sun.cos(s.lam) + .1) > .32, pin2 = { text: place.pin || place.name, cls: 'here' }, hw = sized(lab.set('here', pin2.text, 'here')).w / 2;
+    const tp = px(pr.copy(tip).project(cam)), seen = facing > -.05 || Math.hypot(tp.x - balls[0].x, tp.y - balls[0].y) > eR;   // ქინძისთავის წვერი დედამიწის უკნიდანაც შეიძლება ჩანდეს
     if (A > .5) lay('here', P.clone().addScaledVector(north, -.11), [[0, 6]], { ...pin2, a: (A - .5) * 2 });
-    else lay('here', tip, [[0, -16], [hw + 14, 2], [-hw - 14, 2], [0, 28], [hw + 14, 24], [-hw - 14, 24], [0, 48], [hw + 14, 46], [-hw - 14, 46], [0, 70]], { ...pin2, a: (facing > -.05 ? 1 : .45) * (1 - A * 2) * (1 - Z), top: safe.t * .3, own: O + mo > .5 });
+    else lay('here', tip, [[0, -16], [hw + 14, 2], [-hw - 14, 2], [0, 28], [hw + 14, 24], [-hw - 14, 24], [0, 48], [hw + 14, 46], [-hw - 14, 46], [0, 70]], { ...pin2, a: (seen ? 1 : U.lerp(.45, .75, mo)) * (1 - A * 2) * (1 - Z), top: safe.t * .3, own: O + mo > .5 });
     // ბუნიობასთან ან ნაბუნიობასთან ახლოს მისი სახელი თარიღის ქვეშ იწერება
     const by = s.turns.find(t => Math.abs(U.wrap(t.lam - s.lam, 360)) < 26), hit = by && by.day === Math.floor(s.day), tiny = w < 430;
     const chipText = by ? `${s.date}\n${hit ? (tiny ? by.word : w < 600 ? by.full.replace(' (', '\n(') : by.full) : `${by.word}: ${tiny ? by.date.replace(/([ა-ჰ]{3})[ა-ჰ]*$/, '$1') : by.date}`}` : s.date, chip = sized(lab.set('now', chipText, by ? 'now two' : 'now')), more = by ? chip.h - 25 : 0;
@@ -397,7 +398,7 @@ function makeSpace(images, labelBox) {
       });
       if (w > 480 && lv > 1) { lab.set('light', 'მზის სინათლე', 'tag gold'); free('light', E.clone().addScaledVector(S, 5.1).add(new THREE.Vector3().crossVectors(S, Y).multiplyScalar(-2.3)), [[0, 0], [0, -18], [0, 18], [-30, -30], [0, -44]], { a, keep: false }); } else lab.hide('light');
       const top = P.clone().addScaledVector(nW, .5 * es * pin.scale.x), v = top.clone().sub(Mw), L = v.length() - moon.scale.x; sight.visible = m.up && facing > -1 && L > .1; lookMat.uniforms.a.value = 1.1 * U.smooth(.7, 1, mo); lookMat.uniforms.len.value = L; v.normalize(); sight.quaternion.setFromUnitVectors(Y, v); sight.scale.set(.016, L, .016); sight.position.copy(Mw).sub(E).addScaledVector(v, moon.scale.x + L / 2);
-      eye.u.L.value.set(...m.L); eye.u.roll.value = m.roll; eye.u.a.value = U.smooth(.4, 1, mo) * (m.up ? 1 : .6);
+      eye.u.L.value.set(...m.L); eye.u.roll.value = m.roll; eye.u.a.value = U.smooth(.4, 1, mo); eye.u.dim.value = m.up ? 1 : .33;
     } else for (const id of ['mn', 'tip2', 'light', 'g0', 'g1', 'g2', 'g3', 'h0', 'h1', 'h2', 'h3']) lab.hide(id);
     // პლანეტების სახელები
     const near = faceOf(mode); if (near && !near.earth) { const c = px(pr.copy(cmp.pos).project(cam)), r = size(cmp.pos, cmp.R); boxes.push({ ...c, w: r * 1.8, h: r * 1.8 }); lay('cmp', cmp.pos, [[0, r + 15], [0, -r - 15]], { text: 'დედამიწა', cls: 'pl me', a: U.smooth(.75, 1, e), bottom: safe.b }); } else lab.hide('cmp');
