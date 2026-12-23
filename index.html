@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>საიდან ამოდის მზე?</title>
-<meta name="description" content="ინტერაქტიული 3D გვერდი ბავშვებისთვის და გაკვეთილისთვის: აირჩიე დღე, საათი და ქვეყანა და ნახე, რატომ ამოდის მზე ხან ჩრდილო-აღმოსავლეთიდან, ხან სამხრეთ-აღმოსავლეთიდან და როგორ იცვლება წელიწადის დროები.">
+<meta name="description" content="ინტერაქტიული 3D გვერდი ბავშვებისთვის და გაკვეთილისთვის: აირჩიე დღე, საათი და ადგილი და ნახე, რატომ ამოდის მზე ხან ჩრდილო-აღმოსავლეთიდან, ხან სამხრეთ-აღმოსავლეთიდან და როგორ იცვლება წელიწადის დროები. მზის სისტემა რვავე პლანეტით.">
 <meta name="author" content="მამუკა ოხანაშვილი">
 <meta name="theme-color" content="#070b1c">
 <link rel="canonical" href="https://okhana91.github.io/mze/">
@@ -26,12 +26,12 @@
 <style>
 @font-face{font-family:'Google Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/google-sans-georgian.woff2) format('woff2');unicode-range:U+0589,U+10A0-10FF,U+1C90-1CBA,U+1CBD-1CBF,U+205A,U+2D00-2D2F,U+2E31}
 @font-face{font-family:'Google Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/google-sans-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{color-scheme:light;--ink:#12253f;--tint:#d5ebfb;--sun:#ffc21a;--space:#070b1c}
+:root{color-scheme:light;--ink:#12253f;--sky:#12253f;--m:clamp(14px,2vw,28px);--t:clamp(10px,1.6vw,22px);--h1:clamp(22px,3vw,42px);--tint:#d5ebfb;--sun:#ffc21a;--space:#070b1c}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--tint);color:var(--ink);font:500 16px/1.5 'Google Sans','Noto Sans Georgian',system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 button,select,input{font:inherit;color:inherit;margin:0}
-button{cursor:pointer;border:0;background:none;padding:0}
+button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 h1,h2,p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -42,20 +42,37 @@ h1,h2,p{margin:0}
 
 <style>
 #app{min-height:100%;display:flex;flex-direction:column;position:relative}
-#stage{position:relative;flex:1 1 auto;min-height:400px;display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(90deg,var(--space) 50%,#8fc3ec 50%)}
+#stage{position:relative;flex:1 1 auto;min-height:400px;display:grid;grid-template:"a b" minmax(0,1fr)/1fr 1fr;background:linear-gradient(90deg,var(--space) 50%,#8fc3ec 50%)}
+#space{grid-area:a}#yard,#when,#tools{grid-area:b}
+.wide-space #stage{grid-template:"a" minmax(0,1fr)/1fr;background:var(--space)}.wide-yard #stage{grid-template:"b" minmax(0,1fr)/1fr;background:#8fc3ec}
+.wide-space #yard,.wide-yard #space,.wide-space #bigSpace,.wide-space #bigYard,.wide-yard #bigYard{display:none!important}.wide-space #when,.wide-space #tools{grid-area:a}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pane{position:relative;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .pane:active{cursor:grabbing}
-.top{position:absolute;left:clamp(14px,2vw,28px);top:clamp(10px,1.6vw,22px);z-index:2;pointer-events:none}
-#space .top{color:#fff;text-shadow:0 1px 12px rgba(7,11,28,.8)}
+#title{position:absolute;left:var(--m);top:var(--t);z-index:2;pointer-events:none;color:#fff;text-shadow:0 1px 12px rgba(7,11,28,.8)}.wide-yard #title{color:var(--sky);text-shadow:none}
 #space::before{content:"";position:absolute;inset:0 0 auto;height:170px;background:linear-gradient(rgba(7,11,28,.72),rgba(7,11,28,0));pointer-events:none}
-h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacing:-.01em}
-.when b{display:block;font-size:clamp(20px,2.3vw,32px);line-height:1.1;font-weight:700}
-.when span{font-size:clamp(14px,1.3vw,18px);font-weight:600}
-.when{transition:color .6s}
+h1{font-size:var(--h1);line-height:1.05;font-weight:700;letter-spacing:-.01em}
+#when{position:relative;z-index:2;display:grid;justify-items:start;align-self:start;justify-self:start;margin:var(--t) 0 0 var(--m);color:var(--sky);transition:color .6s;pointer-events:none;max-width:calc(100% - var(--m))}
+#when b{font-size:clamp(20px,2.3vw,32px);line-height:1.1;font-weight:700;white-space:nowrap}#when span{display:block;font-size:clamp(14px,1.3vw,18px);font-weight:600}
+#when button{pointer-events:auto;border-radius:11px}#dateBtn{display:flex;align-items:center;gap:9px;margin:-4px -8px;padding:4px 8px}#days{display:flex;gap:6px;margin-top:7px}
+.wide-space #when,.wide-yard #when{grid-template:"d a" "s s"/auto auto;column-gap:14px}.wide-space #dateBtn,.wide-yard #dateBtn{grid-area:d;min-width:calc(clamp(20px,2.3vw,32px)*7.9 + 34px)}.wide-space #sub,.wide-yard #sub{grid-area:s}.wide-space #days,.wide-yard #days{grid-area:a;margin:0;align-self:center}#dateBtn svg{width:22px;height:22px;opacity:.85}
+#dayPrev,#dayNext{width:36px;height:36px;display:grid;place-items:center;background:rgba(255,255,255,.34)}#dayPrev svg,#dayNext svg{width:15px;height:15px;stroke-width:3.2}
+@media(hover:hover){#dateBtn:hover,#dayPrev:hover,#dayNext:hover{background:rgba(255,255,255,.55)}.wide-space #when button:hover{background:rgba(255,255,255,.2)}}
+.wide-space #when{color:#fff;text-shadow:0 1px 12px rgba(7,11,28,.8)}.wide-space #dayPrev,.wide-space #dayNext{background:rgba(255,255,255,.14)}
+.wide-space #when,.wide-yard #when{justify-self:end;margin-right:calc(var(--m) + 116px)}
+svg.i{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#tools{position:relative;z-index:3;align-self:start;justify-self:end;margin:calc(var(--t) + 52px) var(--m) 0 0;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.ib{pointer-events:auto;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.93);color:var(--ink)}.ib svg{width:22px;height:22px}
+#bigSpace{position:absolute;z-index:2;right:var(--m);top:var(--t)}#bigSpace,.wide-space #tools .ib{background:rgba(38,50,84,.88);color:#fff}
+body:not(.wide-space):not(.wide-yard) #both,body:not(.wide-space):not(.wide-yard):not(.full) #full,.nofull #full{display:none}
+#planets{position:absolute;z-index:2;left:0;right:0;bottom:calc(clamp(10px,1.6vw,20px) + 54px);padding:0 clamp(10px,2vw,28px);display:none;gap:6px;overflow-x:auto;scrollbar-width:none}#planets::-webkit-scrollbar{display:none}.system #planets{display:flex}
+@media(min-width:1001px){.wide-space #planets{left:auto;right:var(--m);bottom:clamp(10px,1.6vw,20px);padding:0;flex-wrap:wrap;justify-content:flex-end;width:min(440px,42vw)}}
+#planets button{flex:none;height:36px;padding:0 11px 1px 9px;border-radius:11px;background:rgba(38,50,84,.88);color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px;white-space:nowrap}#planets i{width:12px;height:12px;border-radius:50%}
+@media(min-width:620px){body:not(.wide-space) #planets i{display:none}body:not(.wide-space) #planets button{padding:0 9px 1px;font-size:13.5px}body:not(.wide-space) #planets{gap:5px}}#planets button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#toast{position:absolute;z-index:6;left:50%;top:calc(var(--t) + 104px);transform:translateX(-50%);width:max-content;max-width:min(420px,calc(100% - 28px));padding:11px 17px 12px;border-radius:14px;background:var(--ink);color:#fff;font-weight:600;font-size:15px;line-height:1.4;text-align:center;box-shadow:0 8px 28px rgba(7,11,28,.34)}#toast[hidden]{display:none}
 .labels{position:absolute;inset:0;pointer-events:none}
 .labels span{position:absolute;left:0;top:0;white-space:nowrap;opacity:0;font-weight:600;font-size:14px;line-height:1.2;color:#fff;transition:opacity .15s}
-@media(min-width:1500px){.labels span,.labels .mon,.labels .car,.labels .tag,.labels .ev,.labels .arc{font-size:17px!important}}
+@media(min-width:1500px) and (min-height:821px){.labels span,.labels .mon,.labels .car,.labels .tag,.labels .ev,.labels .arc,.labels .pl{font-size:17px!important}}
 .labels .mon{font-size:14px;color:#c9d8f5}.labels .now{color:var(--ink);background:#fff;padding:2px 9px 3px;border-radius:7px;font-size:16px;font-weight:700}
 .labels .here{background:#e3202f;padding:3px 9px 4px;border-radius:7px;font-size:15px}
 .labels .car{font-size:14px;text-shadow:0 0 6px rgba(7,11,28,.9),0 0 2px rgba(7,11,28,.9)}
@@ -65,16 +82,18 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 .labels .two,.labels .key{text-align:center;line-height:1.28}.labels b{display:block;font-weight:700}
 .labels .two{font-size:14px;font-weight:600}.labels .two b{font-size:16px}
 .labels .key{font-size:13.5px;background:rgba(9,18,44,.78);padding:3px 9px 4px;border-radius:7px}.labels .key b,.labels .one{font-weight:700;color:#ffd76a}
-@media(min-width:1500px){.labels .two b{font-size:19px}}
+.labels svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.labels line{stroke-width:1.4;opacity:0}
+.labels .pl{font-size:14px;font-weight:700;background:rgba(9,18,44,.7);padding:2px 8px 3px;border-radius:7px}.labels .me{background:#fff;color:var(--ink)}.labels .sun{background:none;color:#5a2500;font-size:15px}
+@media(min-width:1500px) and (min-height:821px){.labels .two b{font-size:19px}}
 .labels .ev{padding:3px 9px 4px;border-radius:7px;font-weight:700;font-size:14px;background:#ff9d00;color:#2b1600}
 .labels .set{background:#d8421f;color:#fff}
 .labels .arc{font-size:13px;color:var(--ink);background:rgba(255,255,255,.62);padding:1px 6px 2px;border-radius:6px}
 .labels .deg{font-size:22px;font-weight:700;color:var(--ink);background:#fff;padding:2px 9px 3px;border-radius:8px}
 .seg{display:flex;gap:3px;padding:3px;border-radius:13px;background:rgba(38,50,84,.88);width:max-content;max-width:100%}
-.seg button{min-height:40px;padding:4px 13px;border-radius:10px;color:#fff;font-weight:600;font-size:15px;white-space:nowrap}
+.seg button{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;min-height:40px;padding:4px 13px;border-radius:10px;color:#fff;font-weight:600;font-size:15px;white-space:nowrap}
 .seg button[aria-checked=true]{background:#fff;color:var(--ink)}
-#mode{position:absolute;left:clamp(10px,2vw,28px);bottom:clamp(10px,1.6vw,20px);z-index:2}
-#opts{position:absolute;z-index:3;left:clamp(14px,2vw,28px);top:calc(clamp(10px,1.6vw,22px) + clamp(22px,3vw,42px)*1.05 + 12px);display:flex;flex-wrap:wrap;gap:8px;max-width:calc(50% - 28px)}
+#mode{position:absolute;left:clamp(10px,2vw,28px);bottom:clamp(10px,1.6vw,20px);z-index:2;max-width:calc(100% - 2*clamp(10px,2vw,28px))}
+#opts{position:absolute;z-index:3;left:clamp(14px,2vw,28px);top:calc(var(--t) + var(--h1)*1.05 + 12px);display:flex;flex-wrap:wrap;gap:8px;max-width:calc(50% - 28px)}
 #place{appearance:none;-webkit-appearance:none;height:46px;border:0;border-radius:13px;padding:0 38px 1px 14px;font-weight:600;background:rgba(38,50,84,.88) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center;color:#fff;max-width:100%;text-overflow:ellipsis}
 #place option{color:#12253f;background:#fff}
 #events{position:absolute;z-index:2;left:clamp(10px,2vw,28px);right:clamp(10px,2vw,28px);bottom:clamp(10px,1.6vw,20px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:640px;margin-inline:auto}
@@ -90,34 +109,50 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 #wait i{display:block;height:8px;width:min(320px,70vw);margin:auto;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
 #wait i::before{content:"";display:block;height:100%;width:var(--p,4%);background:var(--sun);border-radius:9px;transition:width .25s}
 @media(max-width:619px){
-  #stage{flex:none;grid-template-columns:1fr;grid-template-rows:minmax(236px,34svh) minmax(290px,42svh);background:linear-gradient(var(--space) 45%,#8fc3ec 45%)}
+  #stage{flex:none;grid-template:"a" minmax(236px,34svh) "b" minmax(290px,42svh)/1fr;background:linear-gradient(var(--space) 45%,#8fc3ec 45%)}
+  .wide-space #stage{grid-template:"a" minmax(430px,70svh)/1fr}.wide-yard #stage{grid-template:"b" minmax(430px,70svh)/1fr}
   .pane{touch-action:pan-y}#space::before{height:84px}
-  #mode button{min-height:36px;padding:3px 11px;font-size:14px}
+  #mode{left:10px;max-width:calc(100% - 20px)}#mode button{flex:none;min-height:36px;padding:3px 6.5px;font-size:min(13.5px,3.3vw)}#mode button:last-child{flex:0 1 auto}#planets{bottom:calc(clamp(10px,1.6vw,20px) + 48px);padding:0 10px}
+  #tools{margin:10px 10px 0 0}#bigSpace{right:10px;top:8px}.ib{width:40px;height:40px;border-radius:12px}.ib svg{width:20px;height:20px}
+  .wide-space #when,.wide-yard #when{justify-self:start;margin:44px 0 0 14px}
   .labels span,.labels .mon,.labels .car,.labels .tag,.labels .ev{font-size:13px}.labels .now,.labels .here{font-size:14px}.labels .mon{font-size:12px}.labels .ink{font-size:12px;padding:0 5px 1px}
 }
+@media(min-width:620px) and (max-height:820px){:root{--h1:clamp(20px,2.2vw,30px);--t:clamp(10px,1.1vw,14px)}#opts{top:calc(var(--t) + var(--h1)*1.05 + 8px)}#place{height:40px}.seg button{min-height:34px}#planets{bottom:calc(clamp(10px,1.6vw,20px) + 46px)}#planets button{height:32px}#when b{font-size:clamp(20px,2vw,27px)}.wide-space #dateBtn,.wide-yard #dateBtn{min-width:calc(clamp(20px,2vw,27px)*7.9 + 34px)}#days{margin-top:5px}#dayPrev,#dayNext{height:32px}}
+@media(min-width:620px) and (max-width:1100px){#mode button{padding:4px 10px}#bigSpace{top:8px}}
+@media(min-width:620px) and (max-width:760px){.wide-space #when,.wide-yard #when{grid-template:"d" "s" "a"/auto}.wide-space #dateBtn,.wide-yard #dateBtn{min-width:0!important}.wide-space #days,.wide-yard #days{margin-top:9px}.wide-space #when,.wide-yard #when{margin-right:calc(var(--m) + 100px)}}
+@media(min-width:620px) and (max-width:1100px) and (max-height:820px){#bigSpace{top:4px;width:36px;height:36px}}
+@media(min-width:620px) and (max-width:900px){#mode button{flex:none;padding:4px 7px;font-size:13px}#mode button:last-child{flex:0 1 auto}}
 </style>
 <section id="stage" aria-label="მზე, დედამიწა და ეზო">
   <canvas id="gl" aria-hidden="true"></canvas>
   <div class="pane" id="space">
     <div class="labels" id="spaceLabels" aria-hidden="true"></div>
-    <div class="top"><h1>საიდან ამოდის მზე?</h1></div>
+    <button class="ib" id="bigSpace" title="გადიდება" aria-label="კოსმოსის გადიდება"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+    <div id="planets" role="group" aria-label="პლანეტები"></div>
     <div class="seg" id="mode" role="radiogroup" aria-label="კოსმოსის ხედი">
-      <button role="radio" data-v="orbit">ორბიტა</button><button role="radio" data-v="side">დედამიწა</button><button role="radio" data-v="above">საქართველო</button>
+      <button role="radio" data-v="system">მზის სისტემა</button><button role="radio" data-v="orbit">ორბიტა</button><button role="radio" data-v="side">დედამიწა</button><button role="radio" data-v="above">საქართველო</button>
     </div>
   </div>
   <div class="pane" id="yard">
     <div class="labels" id="yardLabels" aria-hidden="true"></div>
-    <div class="top when" id="when"><b id="date"></b><span id="sub"></span></div>
     <div id="events">
       <button id="evRise"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 20h20M6 16a6 6 0 0 1 12 0M12 7V2M9.5 4.5L12 2l2.5 2.5"/></svg><span></span></b><span></span></button>
       <button id="evNoon"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M19.2 4.8l-1.7 1.7M6.5 17.5l-1.7 1.7"/></svg><span></span></b><span></span></button>
       <button id="evSet"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 20h20M6 16a6 6 0 0 1 12 0M12 2v5M9.5 4.5L12 7l2.5-2.5"/></svg><span></span></b><span></span></button>
     </div>
   </div>
+  <div id="title"><h1>საიდან ამოდის მზე?</h1></div>
+  <div id="when"><button id="dateBtn" aria-haspopup="dialog" aria-expanded="false" title="თარიღის არჩევა"><b id="date"></b><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5V6M16 2.5V6"/></svg></button><span id="sub"></span><div id="days"><button id="dayPrev" title="წინა დღე" aria-label="წინა დღე"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="dayNext" title="შემდეგი დღე" aria-label="შემდეგი დღე"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+  <div id="tools">
+    <button class="ib" id="bigYard" title="გადიდება" aria-label="ეზოს გადიდება"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+    <button class="ib" id="both" title="ორივე ხედი" aria-label="ორივე ხედი ერთად"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14"/></svg></button>
+    <button class="ib" id="full" title="სრული ეკრანი" aria-label="სრული ეკრანი"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+  <div id="toast" role="status" hidden></div>
   <div id="wait"><b>საიდან ამოდის მზე?</b><span id="waitText">დედამიწას ვამზადებ…</span><i></i></div>
 </section>
 <div id="opts">
-  <select id="place" aria-label="ქვეყანა"></select>
+  <select id="place" aria-label="ქვეყანა ან ქალაქი"></select>
   <div class="seg" id="level" role="radiogroup" aria-label="ბავშვის ასაკი"><button role="radio" data-v="1">4–6 წლის</button><button role="radio" data-v="2">7–10</button><button role="radio" data-v="3">11–14</button></div>
 </div>
 
@@ -129,7 +164,7 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 .play svg{width:18px;height:18px;flex:none;fill:currentColor}
 #playDay,#playYear{width:142px;white-space:nowrap}
 .track{position:relative;padding:0 14px}
-#live{position:absolute;z-index:3;top:clamp(10px,1.6vw,22px);right:clamp(14px,2vw,28px);height:44px;padding:0 15px 1px 13px;border-radius:13px;background:rgba(255,255,255,.93);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+#live{position:absolute;z-index:3;top:var(--t);right:var(--m);height:44px;padding:0 15px 1px 13px;border-radius:13px;background:rgba(255,255,255,.93);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
 #live i{width:11px;height:11px;border-radius:50%;background:#e3202f;flex:none}
 #live[aria-pressed=true]{background:#d41626;color:#fff}#live[aria-pressed=true] i{background:#fff;animation:live 1.6s ease-in-out infinite}
 @keyframes live{50%{opacity:.2}}
@@ -158,6 +193,13 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 #say{grid-area:say;align-self:center}
 #say h2{font-size:19px;line-height:1.25;font-weight:700;margin-bottom:3px;text-wrap:balance}
 #say p{max-width:70ch;text-wrap:pretty}
+#pick{display:flex;gap:8px;margin-top:8px}#pick[hidden]{display:none}#pick button{min-height:46px;padding:0 20px 1px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;font-size:16px}
+#cal{position:absolute;z-index:8;width:316px;padding:12px;border-radius:18px;background:#fff;box-shadow:0 12px 44px rgba(7,11,28,.34)}#cal[hidden]{display:none}
+.calHead{display:flex;align-items:center;gap:4px}.calHead b{flex:1;text-align:center;font-size:17px}.calHead button{width:40px;height:40px;border-radius:12px;display:grid;place-items:center}.calHead svg{width:17px;height:17px;stroke-width:3}#calOff{margin-left:4px}
+#calDays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:4px 0 8px;text-align:center}#calDays i{font-style:normal;font-size:13px;font-weight:600;color:#5a6b85;line-height:24px}
+#calDays button{height:36px;border-radius:10px;font-weight:600;position:relative}#calDays .key{background:#fff0b8}#calDays .today{box-shadow:inset 0 0 0 2px #e3202f}#calDays button[aria-pressed=true]{background:var(--ink);color:#fff}
+@media(hover:hover){#calDays button:not([aria-pressed=true]):hover,.calHead button:hover{background:#e6eefb}}
+.calFoot{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.3;font-weight:500}#calToday{flex:none;height:40px;padding:0 15px 1px;border-radius:12px;background:var(--ink);color:#fff;font-weight:600}
 #step{display:none}
 #say.big h2{font-size:18px}#say.big p{font-size:21px;line-height:1.4}
 #askBox{grid-area:ask;position:relative;margin:2px calc(-1*clamp(14px,2vw,28px)) 0}
@@ -166,7 +208,7 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 .more{position:absolute;top:0;bottom:0;color:#fff;background:var(--tint);display:grid;align-content:center}
 .more svg{width:44px;height:44px;padding:13px;border-radius:14px;background:var(--ink);fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .more[hidden]{display:none}#askNext{right:0;padding:0 clamp(14px,2vw,28px) 0 8px}#askPrev{left:0;padding:0 8px 0 clamp(14px,2vw,28px)}
-@media(min-width:1340px){#ask{flex-wrap:wrap;gap:8px 8px}#ask button{min-height:40px!important;padding:0 14px 1px!important}}
+@media(min-width:1340px) and (min-height:940px){#ask{flex-wrap:wrap;gap:8px 8px}#ask button{min-height:40px!important;padding:0 13px 1px!important}}
 #ask button{flex:none;min-height:44px;padding:0 16px 1px;border-radius:14px;background:#fff;font-weight:600;font-size:15px;white-space:nowrap}
 #ask button[aria-pressed=true]{background:var(--ink);color:#fff}
 #foot{background:var(--tint);padding:0 clamp(14px,2vw,28px) 12px;display:flex;gap:4px 36px;align-items:end;justify-content:space-between}
@@ -174,6 +216,7 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
 #own{flex:none;max-width:100%;font-size:15px;line-height:1.4;font-weight:700}#own b{font-family:Arial,Helvetica,sans-serif;font-size:1.15em}
 @media(max-width:1019px){#foot{flex-direction:column;align-items:start}#panel{grid-template-columns:minmax(0,1fr);grid-template-areas:"lines" "ask" "say";gap:10px}#playDay,#playYear{width:46px;padding:0}.play span{display:none}}
 @media(max-width:619px){
+  #cal{position:fixed;left:8px;right:8px;bottom:8px;width:auto}#calDays button{height:42px}
   .story #say{position:fixed;z-index:9;left:0;right:0;bottom:0;height:max(196px,var(--sheet,196px));overflow-y:auto;background:var(--tint);padding:12px 14px 16px;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(7,11,28,.28);overscroll-behavior:contain}
   .story #step{display:flex;gap:6px;float:right;margin:0 0 6px 10px}#step button{width:44px;height:40px;border-radius:12px;background:var(--ink);color:#fff;display:grid;place-items:center}#step svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
   .story #app{padding-bottom:max(196px,var(--sheet,196px))}
@@ -197,19 +240,25 @@ h1{font-size:clamp(22px,3vw,42px);line-height:1.05;font-weight:700;letter-spacin
     <button id="live" aria-pressed="false" title="რა ხდება ახლა"><i></i><span>ლაივი</span></button>
   </div>
   <div id="askBox"><div id="ask" role="group" aria-label="კითხვები"></div><button class="more" id="askPrev" aria-label="წინა კითხვები" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="more" id="askNext" aria-label="შემდეგი კითხვები" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
-  <div id="say" aria-live="polite"><div id="step"><button id="stepPrev" aria-label="წინა კითხვა"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="stepNext" aria-label="შემდეგი კითხვა"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="stepOff" aria-label="დახურვა"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><h2></h2><p></p></div>
+  <div id="say" aria-live="polite"><div id="step"><button id="stepPrev" aria-label="წინა კითხვა"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="stepNext" aria-label="შემდეგი კითხვა"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="stepOff" aria-label="დახურვა"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><h2></h2><p></p><div id="pick" role="group" aria-label="აირჩიე პასუხი" hidden></div></div>
 </section>
+<div id="cal" role="dialog" aria-label="თარიღის არჩევა" hidden>
+  <div class="calHead"><button id="calPrev" aria-label="წინა თვე"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="calName" aria-live="polite"></b><button id="calNext" aria-label="შემდეგი თვე"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="calOff" aria-label="დახურვა"><svg class="i" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div id="calDays"></div>
+  <div class="calFoot"><button id="calToday">დღეს</button><span>სცადე შენი დაბადების დღე!</span></div>
+</div>
 <footer id="foot"><p id="note"></p><p id="own"><b>©</b> 2026 მამუკა ოხანაშვილი</p></footer>
 </main>
 
 <script src="three.min.js?v=ccabb6c3"></script>
 <script src="sun.js?v=f57eb1f8"></script>
-<script src="places.js?v=5866e52c"></script>
+<script src="places.js?v=081319a0"></script>
+<script src="planets.js?v=e5d9e3e0"></script>
 <script src="borders.js?v=1ae78185"></script>
-<script src="texts.js?v=6e0add04"></script>
-<script src="util.js?v=cd49c0c5"></script>
-<script src="space.js?v=87deab07"></script>
-<script src="yard.js?v=ae8fda67"></script>
-<script src="app.js?v=1816feb7"></script>
+<script src="texts.js?v=e3530c72"></script>
+<script src="util.js?v=a0d379a8"></script>
+<script src="space.js?v=eec2c4a8"></script>
+<script src="yard.js?v=08c09604"></script>
+<script src="app.js?v=ea5c09cb"></script>
 </body>
 </html>

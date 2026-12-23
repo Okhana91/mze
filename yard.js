@@ -390,10 +390,11 @@ function makeYard(labelBox) {
       place('rise', 'ამოდის', 'ev rise', U.dir(info.riseAz, 0, R).setY(.4), fr ? [-36, -48] : [-18, -30, 26], { a: fs ? .55 : 1 });
       place('set', 'ჩადის', 'ev set', U.dir(info.setAz, 0, R).setY(.4), fs ? [-36, -48] : [-18, -30, 26], { a: fr ? .55 : 1 });
     }
-    if (altG.visible && lv > 1) { lab.set('alt', s.altText, 'deg'); boxes.push(lab.put('alt', U.dir(s.az, s.alt * .5, 3.5), cam, w, h, {})); } else if (lv === 3 && s.alt > 1 && !fr && !fs) { lab.set('alt', s.altText, 'arc'); boxes.push(lab.put('alt', p, cam, w, h, { dx: 50 })); } else lab.hide('alt');
+    if (altG.visible && lv > 1) { lab.set('alt', s.altText, 'deg'); boxes.push(lab.put('alt', U.dir(s.az, s.alt * .5, 3.5), cam, w, h, {})); } else if (lv === 3 && s.alt > 1 && !fr && !fs) { boxes.push(...header); place('alt', s.altText, 'arc', p, [0, 24], { dx: 50 }) || place('alt', s.altText, 'arc', p, [0, 24], { dx: -50 }) || place('alt', s.altText, 'arc', p, [34, 52], {}); } else lab.hide('alt');
     if (s.zenith) place('zen', w > 520 ? 'ზენიტი: ზუსტად თავზე' : 'ზენიტი', 'tag', V(0, R + .1, 0), w > 520 ? [-16, 22] : [8, 24, 40], { dx: w > 520 ? 0 : -50 }); else lab.hide('zen');
     [['ჩრდილოეთი', 0], ['აღმოსავლეთი', 90], ['სამხრეთი', 180], ['დასავლეთი', 270]].forEach(([t, az], i) => { const e = U.dir(az, 0, R + .1), far = e.dot(cam.position) < 0; place('c' + i, t, 'car ink', e, far ? (w < 520 ? [-23, -36, 12, -62] : [-13, 12, -38, -62, -72]) : [17, -10, -34]); });
     boxes.push(...header);                                                      // თარიღი და „ლაივი“ ზედა კუთხეებში
+    if (s.tip && sunG.visible) place('tip', s.touch ? 'გადამწიე თითით' : 'გადამწიე მაუსით', 'tag', p, [32, -34, 58]); else lab.hide('tip');
     for (const [id, dec, t] of [['r6', 23.44, s.names.jun], ['r3', 0, s.names.eq], ['r12', -23.44, s.names.dec]]) {
       const al = 90 - Math.abs(s.place.lat - dec), sd = s.place.lat < 0 ? -30 : 30, o = { dx: 26, a: lv > 1 && al > 6 && !fr && !fs && !bm && !s.zenith && !turned() ? U.smooth(2.5, 6, Math.abs(s.dec - dec)) : 0 };
       place(id, t, 'arc', arcAt(dec, sd), [-12], o) || place(id, t, 'arc', arcAt(dec, -sd), [-12, -24, -36], { ...o, dx: -26, top: safe.head || 0 });                    // თუ მარჯვნივ ადგილი არ არის, მარცხნივ იწერება
@@ -405,6 +406,9 @@ function makeYard(labelBox) {
     size(W, H, s, edge) { w = W; h = H; safe = s; sky.edge.value.set(edge.x, edge.y); U.shift(cam, W, H, s); cam.updateProjectionMatrix(); lab.stale(); },
     stale() { lab.stale(); },
     head(b) { header = b; },
+    // სად ჩანს ეკრანზე მზე მოცემული აზიმუტითა და სიმაღლით; hit = თითი მზეს მოხვდა
+    sunAt(az, alt) { const q = U.dir(az, alt + 2.4 * U.smooth(-4, -.6, alt) * (1 - U.smooth(3, 14, alt)), R).project(cam); return { x: (q.x * .5 + .5) * w, y: (-q.y * .5 + .5) * h }; },
+    hit(x, y) { if (!sunG.visible) return false; const q = sunG.position.clone().project(cam); return q.z < 1 && Math.hypot((q.x * .5 + .5) * w - x, (-q.y * .5 + .5) * h - y) < 34; },
     px(v) { fSnow.px.value = fPetal.px.value = fLeaf.px.value = v; },
     face(az, up = 0, now = false) { lookT = az; liftT = up; user.yaw = user.pitch = 0; user.zoom = 1; if (now) { look = az; lift = up; } },
     turn(dx, dy) { user.yaw += dx * .35; user.pitch = U.clamp(user.pitch + dy * .25, -40, 50); },

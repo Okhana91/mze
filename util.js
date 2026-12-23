@@ -28,7 +28,7 @@ const U = (() => {
 
   // წარწერები 3D წერტილებზე (ჩვეულებრივი ტექსტი, ამიტომ ყოველთვის მკაფიოა)
   function labels(box) {
-    const all = new Map(), v = new THREE.Vector3();
+    const all = new Map(), v = new THREE.Vector3(), NS = 'http://www.w3.org/2000/svg', wires = new Map(); let svg = null;
     // რამდენიმე ხაზის დროს პირველი ხაზი მსხვილია
     const paint = (el, text) => { const [a, ...more] = text.split('\n'); if (!more.length) { el.textContent = a; return; } const b = document.createElement('b'); b.textContent = a; el.replaceChildren(b, ...more.flatMap((t, i) => i ? [document.createElement('br'), t] : [t])); };
     return {
@@ -50,7 +50,13 @@ const U = (() => {
         e.el.style.opacity = a.toFixed(2); e.on = true;
         return { x, y, w: e.w, h: e.h };
       },
-      hide(id) { const e = all.get(id); if (e && e.on) { e.el.style.opacity = 0; e.on = false; } },
+      hide(id) { const e = all.get(id); if (e && e.on) { e.el.style.opacity = 0; e.on = false; } this.wire(id); },
+      // წვრილი ხაზი საგნიდან წარწერამდე, როცა წარწერა შორს დაიწერა: a, b = წერტილები, უმათოდ ხაზი ქრება
+      wire(id, a, b, color, o = 1) {
+        let l = wires.get(id); if (!a) { if (l?.on) { l.style.opacity = 0; l.on = false; } return; }
+        if (!svg) { svg = document.createElementNS(NS, 'svg'); box.prepend(svg); } if (!l) { l = document.createElementNS(NS, 'line'); svg.append(l); wires.set(id, l); }
+        l.setAttribute('x1', a.x.toFixed(1)); l.setAttribute('y1', a.y.toFixed(1)); l.setAttribute('x2', b.x.toFixed(1)); l.setAttribute('y2', b.y.toFixed(1)); l.style.stroke = color; l.style.opacity = o.toFixed(2); l.on = true;
+      },
       stale() { all.forEach(e => { e.w = 0; }); },
     };
   }
