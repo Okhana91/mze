@@ -97,9 +97,9 @@ function makeYard(labelBox) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; })();
   const lat = { value: 41.7 };
   function path(color, tube, alpha, under) {
-    const u = { dec: { value: 0 }, lat, tube: { value: tube }, col: { value: C(color) }, a: { value: alpha }, now: { value: 999 }, und: { value: under } };
+    const u = { dec: { value: 0 }, lat, tube: { value: tube }, col: { value: C(color) }, a: { value: alpha }, now: { value: 999 }, und: { value: under }, drift: { value: 0 } };
     const m = new THREE.Mesh(pathGeo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-      vertexShader: `uniform float dec,lat,tube;varying float y,H;void main(){float h=radians(position.x),d=radians(dec),f=radians(lat);
+      vertexShader: `uniform float dec,lat,tube,drift,now;varying float y,H;void main(){float h=radians(position.x),d=radians(dec+drift*(position.x-now)),f=radians(lat);
         vec3 E=vec3(1,0,0),M=vec3(0,cos(f),sin(f)),P=vec3(0,sin(f),-cos(f));
         vec3 c=cos(d)*(-sin(h)*E+cos(h)*M)+sin(d)*P,T=normalize(-cos(h)*E-sin(h)*M),q=cross(T,c);
         vec3 p=c*${R.toFixed(2)}+tube*(cos(position.y)*c+sin(position.y)*q);y=c.y*${R.toFixed(2)};H=position.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
@@ -116,6 +116,9 @@ function makeYard(labelBox) {
   const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.face(), transparent: true, depthWrite: false })); face.renderOrder = 5; face.scale.setScalar(1.35); sunG.add(face);
   const rays = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: '#ffc21a' }); for (let i = 0; i < 12; i++) { const q = new THREE.Mesh(new THREE.ConeGeometry(.11, .42, 6), m), g = new THREE.Group(); q.position.y = 1.12; g.rotation.z = i / 12 * TAU; g.add(q); rays.add(g); } } sunG.add(rays);
 
+  /* მთვარე: ბადრო ყოველთვის ჩვენკენაა მობრუნებული და ისეთი ფაზა აქვს, როგორსაც ბავშვი ხედავს */
+  const pMoon = path('#dfe8ff', .075, 0, .3), moonD = U.moonDisc(), moonB = moonD.mesh, moonH = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.glow([[0, 'rgba(214,226,255,.75)'], [.25, 'rgba(178,200,255,.26)'], [.6, 'rgba(150,180,255,.07)'], [1, 'rgba(140,170,255,0)']]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); scene.add(moonH, moonB); moonB.renderOrder = 4; moonH.renderOrder = 3; let ml = 0;
+
   /* მიმართულების ხაზები მიწაზე: ბავშვიდან ამოსვლისა და ჩასვლის წერტილამდე */
   const flat = (color, a = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: a, side: THREE.DoubleSide, depthWrite: false });
   function pointer(color) {
@@ -123,7 +126,7 @@ function makeYard(labelBox) {
     b.rotation.x = t.rotation.x = -Math.PI / 2; b.position.set(0, .07, -4.5); t.rotation.z = Math.PI / 2; t.position.set(0, .075, -8.05); g.add(b, t);
     const peg = new THREE.Mesh(new THREE.SphereGeometry(.34, 20, 10, 0, TAU, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color })); peg.position.set(0, .06, -R + .05); g.add(peg); scene.add(g); return { g, m, peg };
   }
-  const riseP = pointer('#ff9d00'), setP = pointer('#e8502e');
+  const riseP = pointer('#ff9d00'), setP = pointer('#e8502e'), mRise = pointer('#a9c0ff'), mSet = pointer('#7f93d8');
   const cross = new THREE.Group(); { const m = flat('#ffffff', .55); for (const a of [0, 90]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(.05, (R - .55) * 2), m); q.rotation.set(-Math.PI / 2, 0, a * D); q.position.y = .045; cross.add(q); } } scene.add(cross);
 
   /* სიმაღლის კუთხე და ზენიტი */
@@ -349,6 +352,17 @@ function makeYard(labelBox) {
 
   // წერტილი დღიურ გზაზე: დახრილობა dec, საათური კუთხე H
   function arcAt(dec, H) { const f = lat.value, c = Sun.cos(dec); return V(-c * Sun.sin(H), c * Sun.cos(H) * Sun.cos(f) + Sun.sin(dec) * Sun.sin(f), c * Sun.cos(H) * Sun.sin(f) - Sun.sin(dec) * Sun.cos(f)).multiplyScalar(R); }
+  // მთვარე ცაზე: სად დგას, რომელი ფაზაა და როგორ არის დახრილი (ზენიტის მხარე ეკრანზე)
+  const mAt = V(0, R, 0); function moonAt(s, m, T) {
+    if (!m) { moonB.visible = moonH.visible = pMoon.m.visible = mRise.g.visible = mSet.g.visible = false; return; }
+    const day = U.smooth(-9, 3, s.alt), vis = U.smooth(-2.6, -.5, m.alt), near = U.smooth(8, 16, Math.min(m.D, 360 - m.D)), size = U.lerp(.68, 1, ml) * vis, a = Math.max(near, ml * .9);
+    mAt.copy(U.dir(m.az, m.alt + 1.6 * U.smooth(-3, -.4, m.alt) * (1 - U.smooth(3, 14, m.alt)), R)); moonB.visible = size > .01 && a > .02; moonB.position.copy(mAt); moonB.scale.setScalar(Math.max(.01, size)); moonB.quaternion.copy(cam.quaternion);
+    const p = mAt.clone().project(cam), q = U.dir(m.az, Math.min(89, m.alt + 3), R).project(cam), up = Math.atan2(-(q.x - p.x) * w, (q.y - p.y) * h); moonB.rotateZ(up);                   // „ზევით“ გუმბათზე ზენიტისკენაა
+    moonD.u.L.value.set(...m.L); moonD.u.roll.value = m.roll; moonD.u.day.value = day; moonD.u.a.value = a * m.a; moonD.u.see.value = ml; moonD.u.rim.value = U.lerp(.10, .5, ml);
+    moonH.visible = moonB.visible; moonH.position.copy(mAt); moonH.scale.setScalar(size * U.lerp(4.2, 6.6, m.part)); moonH.material.opacity = m.part ** .7 * (1 - day * .9) * m.a;
+    pMoon.m.visible = ml > .02; pMoon.u.dec.value = m.dec; pMoon.u.now.value = m.H; pMoon.u.drift.value = m.drift; pMoon.u.a.value = .95 * ml; pMoon.u.und.value = s.level > 1 ? .34 * ml : 0; pMoon.u.col.value.set('#dfe8ff').lerp(tB.set('#5a78cf'), day * .8);
+    for (const [o, az, on] of [[mRise, m.riseAz, s.anchor === 'mrise'], [mSet, m.setAz, s.anchor === 'mset']]) { o.g.visible = ml > .5 && az != null; if (az != null) o.g.rotation.y = -az * D; o.m.opacity = .9 * (ml * 2 - 1); o.peg.scale.setScalar(on ? 1.25 : 1); }
+  }
   function update(s, dt) {
     const mv = s.still ? 0 : dt; time.value += mv; const T = time.value; lat.value = s.place.lat; setSeason(s.day, s.place); placeCam(dt); light(s.alt);
     const lv = s.level, info = s.info, p = U.dir(s.az, s.alt + 2.4 * U.smooth(-4, -.6, s.alt) * (1 - U.smooth(3, 14, s.alt)), R), pol = info.polar;
@@ -358,20 +372,23 @@ function makeYard(labelBox) {
     face.position.copy(cam.position).sub(p).setLength(.76); face.material.opacity = vis;
     const q = p.clone().project(cam); sky.sunAt.value.set(q.x * .5 + .5, q.y * .5 + .5); sky.asp.value = w / h;
     /* სინათლე: ჰორიზონტს ქვემოთ სუსტი ღამის შუქი ზემოდან */
-    const ld = U.dir(s.az, Math.max(s.alt, 3.5)); if (s.alt < -5) ld.set(-.4, .9, -.3).normalize(); key.position.copy(ld).multiplyScalar(26); key.target.position.set(0, 0, 0);
+    const mn = s.moon, lunar = !!s.lunar, shine = mn ? mn.part ** 1.4 * U.smooth(-1, 14, mn.alt) : 0, dark = U.smooth(-5, -9, s.alt); ml = s.still ? +lunar : U.damp(ml, +lunar, 4, dt);
+    const ld = U.dir(s.az, Math.max(s.alt, 3.5)); if (s.alt < -5) { if (shine > .02) ld.copy(U.dir(mn.az, Math.max(mn.alt, 9))); else ld.set(-.4, .9, -.3).normalize(); key.intensity = U.lerp(.42, 1.75, shine) * U.smooth(-5, -8, s.alt); hemi.intensity += .30 * shine * dark; key.color.lerp(tA.set('#d3deff'), .6 * dark); } else key.intensity *= U.smooth(-5, -2.2, s.alt); key.position.copy(ld).multiplyScalar(26); key.target.position.set(0, 0, 0);
     /* გზები */
     pNow.u.dec.value = s.dec; pNow.u.now.value = Sun.mod(s.H + 180, 360) - 180; pJun.u.dec.value = 23.44; pDec.u.dec.value = -23.44; pEq.u.dec.value = 0; for (const x of [pJun, pEq, pDec]) { x.m.visible = lv > 1; x.u.a.value = lv > 1 ? .8 : 0; }
-    pJun.u.a.value *= U.smooth(.6, 3, Math.abs(s.dec - 23.44)); pDec.u.a.value *= U.smooth(.6, 3, Math.abs(s.dec + 23.44)); pEq.u.a.value *= U.smooth(.6, 3, Math.abs(s.dec)); pNow.u.und.value = lv > 1 ? .42 : 0;
+    pJun.u.a.value *= U.smooth(.6, 3, Math.abs(s.dec - 23.44)); pDec.u.a.value *= U.smooth(.6, 3, Math.abs(s.dec + 23.44)); pEq.u.a.value *= U.smooth(.6, 3, Math.abs(s.dec)); pNow.u.und.value = lv > 1 ? .42 * (1 - ml) : 0; pNow.u.a.value = 1 - .62 * ml; pNow.u.tube.value = U.lerp(.10, .045, ml); for (const x of [pJun, pEq, pDec]) x.u.a.value *= 1 - ml;
+    /* მთვარის ადგილი, გზა, ამოსვლისა და ჩასვლის მხარე */
+    moonAt(s, mn, T);
     /* ამოსვლის და ჩასვლის წერტილები */
-    riseP.g.visible = setP.g.visible = !pol; if (!pol) { riseP.g.rotation.y = -info.riseAz * D; setP.g.rotation.y = -info.setAz * D; } const fr = s.anchor === 'rise', fs = s.anchor === 'set', bm = s.beam;
-    riseP.m.opacity = fs ? .35 : bm ? .3 : .95; setP.m.opacity = fr ? .35 : bm ? .3 : .95; for (const [o, on] of [[riseP, fr], [setP, fs]]) o.peg.scale.setScalar(on ? 1.25 : 1);
+    riseP.g.visible = setP.g.visible = !pol && ml < .5; if (!pol) { riseP.g.rotation.y = -info.riseAz * D; setP.g.rotation.y = -info.setAz * D; } const fr = s.anchor === 'rise', fs = s.anchor === 'set', bm = s.beam;
+    riseP.m.opacity = (fs ? .35 : bm ? .3 : .95) * (1 - ml * 2); setP.m.opacity = (fr ? .35 : bm ? .3 : .95) * (1 - ml * 2); for (const [o, on] of [[riseP, fr], [setP, fs]]) o.peg.scale.setScalar(on ? 1.25 : 1);
     /* სიმაღლე, ზენიტი, სინათლის კონა */
     altG.visible = s.angle && s.alt > 1; if (altG.visible) fan(s.az, s.alt); zen.visible = s.zenith; beamG.visible = bm && s.alt > 4;
     if (beamG.visible) { const st = 1 / Sun.sin(s.alt); spotG.rotation.y = -s.az * D; spotG.scale.set(BR, 1, BR * Math.min(st, 6)); beam.quaternion.setFromUnitVectors(V(0, 1, 0), U.dir(s.az, s.alt)); const z = s.place.lat < 0 ? -BZ : BZ; spotG.position.z = z; beam.position.set(0, .06, z).addScaledVector(U.dir(s.az, s.alt), 12); }
     /* ბავშვი */
-    const up = s.alt > -2; if (kidAz === null) kidAz = s.az; if (up) kidAz += U.wrap(s.az - kidAz, 360) * (1 - Math.exp(-dt * 5)); const turn = 38; kid.rotation.y = (180 - kidAz + turn) * D;                    // ოდნავ გვერდულად დგას, რომ გაშვერილი ხელი ჩანდეს
-    if (up) armTo.setFromUnitVectors(V(0, -1, 0), U.dir(kidAz, U.clamp(s.alt, 2, 80)).applyAxisAngle(V(0, 1, 0), -kid.rotation.y)); else armTo.copy(rest[0]);
-    kb.arms[0].quaternion.slerp(armTo, s.still ? 1 : 1 - Math.exp(-dt * 6)); kb.head.rotation.y = up ? -turn * .55 * D : 0; kb.head.rotation.x = U.damp(kb.head.rotation.x, up ? -U.clamp(s.alt, 0, 60) * .55 * D : .12, 5, dt);
+    const o3 = lunar && mn ? mn : s, up = o3.alt > (lunar ? .5 : -2); if (kidAz === null) kidAz = o3.az; if (up) kidAz += U.wrap(o3.az - kidAz, 360) * (s.still ? 1 : 1 - Math.exp(-dt * 5)); const turn = 38; kid.rotation.y = (180 - kidAz + turn) * D;                    // ოდნავ გვერდულად დგას, რომ გაშვერილი ხელი ჩანდეს
+    if (up) armTo.setFromUnitVectors(V(0, -1, 0), U.dir(kidAz, U.clamp(o3.alt, 2, 80)).applyAxisAngle(V(0, 1, 0), -kid.rotation.y)); else armTo.copy(rest[0]);
+    kb.arms[0].quaternion.slerp(armTo, s.still ? 1 : 1 - Math.exp(-dt * 6)); kb.head.rotation.y = up ? -turn * .55 * D : 0; kb.head.rotation.x = U.damp(kb.head.rotation.x, up ? -U.clamp(o3.alt, 0, 60) * .55 * D : .12, 5, dt);
     /* წვრილმანი მოძრაობა */
     for (const m of smoke) { const a = (m.userData.i + T * .11) % 1; m.position.set(1.2 + Math.sin(a * 5 + m.userData.i * 6) * .18 + a * .7, 4.5 + a * 2.3, .95 + a * .3); m.scale.setScalar(.45 + a * 1.4); m.material.opacity = (1 - a) * .6 * S.smoke; }
     for (const f of flies) { const u = f.userData, a = u.a + T * u.v; f.position.set(Math.cos(a) * u.r, u.y + Math.sin(T * 1.7 + u.a) * .25, Math.sin(a * 1.3) * u.r); f.rotation.y = -a; const b = Math.sin(T * 14 + u.a) * .9; f.children[0].rotation.y = b; f.children[1].rotation.y = -b; }
@@ -386,17 +403,20 @@ function makeYard(labelBox) {
       lab.hide(id); return false;
     };
     if (sunG.visible) boxes.push({ x: (q.x * .5 + .5) * w, y: (-q.y * .5 + .5) * h, w: 30, h: 30 });
-    if (pol) { lab.hide('rise'); lab.hide('set'); } else {
+    const mq = moonB.visible && mAt.clone().project(cam), mr = mq ? moonB.scale.x * h / (2 * Math.tan(cam.fov * D / 2) * cam.position.distanceTo(mAt)) : 0; if (mq && ml > .5) boxes.push({ x: (mq.x * .5 + .5) * w, y: (-mq.y * .5 + .5) * h, w: mr * 1.8, h: mr * 1.8 });
+    if (lunar) for (const [id, t, az, on, off] of [['rise', 'მთვარე ამოდის', mn.riseAz, s.anchor === 'mrise', s.anchor === 'mset'], ['set', 'მთვარე ჩადის', mn.setAz, s.anchor === 'mset', s.anchor === 'mrise']]) { if (az == null) lab.hide(id); else place(id, w < 430 ? t.slice(7) : t, 'ev mn', U.dir(az, 0, R).setY(.4), on ? [-40, -54, 28] : [-18, -30, 26], { a: off ? .55 : 1 }); }
+    else if (pol) { lab.hide('rise'); lab.hide('set'); } else {
       place('rise', 'ამოდის', 'ev rise', U.dir(info.riseAz, 0, R).setY(.4), fr ? [-36, -48] : [-18, -30, 26], { a: fs ? .55 : 1 });
       place('set', 'ჩადის', 'ev set', U.dir(info.setAz, 0, R).setY(.4), fs ? [-36, -48] : [-18, -30, 26], { a: fr ? .55 : 1 });
     }
-    if (altG.visible && lv > 1) { lab.set('alt', s.altText, 'deg'); boxes.push(lab.put('alt', U.dir(s.az, s.alt * .5, 3.5), cam, w, h, {})); } else if (lv === 3 && s.alt > 1 && !fr && !fs) { boxes.push(...header); place('alt', s.altText, 'arc', p, [0, 24], { dx: 50 }) || place('alt', s.altText, 'arc', p, [0, 24], { dx: -50 }) || place('alt', s.altText, 'arc', p, [34, 52], {}); } else lab.hide('alt');
+    if (altG.visible && lv > 1) { lab.set('alt', s.altText, 'deg'); boxes.push(lab.put('alt', U.dir(s.az, s.alt * .5, 3.5), cam, w, h, {})); } else if (lunar && lv === 3 && mn.alt > 1) { boxes.push(...header); place('alt', mn.altText, 'arc', mAt, [0, 24], { dx: mr + 24 }) || place('alt', mn.altText, 'arc', mAt, [0, 24], { dx: -mr - 24 }); } else if (!lunar && lv === 3 && s.alt > 1 && !fr && !fs) { boxes.push(...header); place('alt', s.altText, 'arc', p, [0, 24], { dx: 50 }) || place('alt', s.altText, 'arc', p, [0, 24], { dx: -50 }) || place('alt', s.altText, 'arc', p, [34, 52], {}); } else lab.hide('alt');
     if (s.zenith) place('zen', w > 520 ? 'ზენიტი: ზუსტად თავზე' : 'ზენიტი', 'tag', V(0, R + .1, 0), w > 520 ? [-16, 22] : [8, 24, 40], { dx: w > 520 ? 0 : -50 }); else lab.hide('zen');
     [['ჩრდილოეთი', 0], ['აღმოსავლეთი', 90], ['სამხრეთი', 180], ['დასავლეთი', 270]].forEach(([t, az], i) => { const e = U.dir(az, 0, R + .1), far = e.dot(cam.position) < 0; place('c' + i, t, 'car ink', e, far ? (w < 520 ? [-23, -36, 12, -62] : [-13, 12, -38, -62, -72]) : [17, -10, -34]); });
     boxes.push(...header);                                                      // თარიღი და „ლაივი“ ზედა კუთხეებში
-    if (s.tip && sunG.visible) place('tip', s.touch ? 'გადამწიე თითით' : 'გადამწიე მაუსით', 'tag', p, [32, -34, 58]); else lab.hide('tip');
+    if (mq && (lunar || s.alt < -7) && mn.alt > 0) place('moon', 'მთვარე', 'tag', mAt, [mr + 13, -mr - 13, mr + 30]) ; else lab.hide('moon');
+    if (s.tip && lunar && mq) place('tip', s.touch ? 'გადამწიე თითით' : 'გადამწიე მაუსით', 'tag', mAt, [mr + 34, -mr - 34, mr + 56]); else if (s.tip && !lunar && sunG.visible) place('tip', s.touch ? 'გადამწიე თითით' : 'გადამწიე მაუსით', 'tag', p, [32, -34, 58]); else lab.hide('tip');
     for (const [id, dec, t] of [['r6', 23.44, s.names.jun], ['r3', 0, s.names.eq], ['r12', -23.44, s.names.dec]]) {
-      const al = 90 - Math.abs(s.place.lat - dec), sd = s.place.lat < 0 ? -30 : 30, o = { dx: 26, a: lv > 1 && al > 6 && !fr && !fs && !bm && !s.zenith && !turned() ? U.smooth(2.5, 6, Math.abs(s.dec - dec)) : 0 };
+      const al = 90 - Math.abs(s.place.lat - dec), sd = s.place.lat < 0 ? -30 : 30, o = { dx: 26, a: !lunar && lv > 1 && al > 6 && !fr && !fs && !bm && !s.zenith && !turned() ? U.smooth(2.5, 6, Math.abs(s.dec - dec)) : 0 };
       place(id, t, 'arc', arcAt(dec, sd), [-12], o) || place(id, t, 'arc', arcAt(dec, -sd), [-12, -24, -36], { ...o, dx: -26, top: safe.head || 0 });                    // თუ მარჯვნივ ადგილი არ არის, მარცხნივ იწერება
     }
   }
@@ -408,7 +428,7 @@ function makeYard(labelBox) {
     head(b) { header = b; },
     // სად ჩანს ეკრანზე მზე მოცემული აზიმუტითა და სიმაღლით; hit = თითი მზეს მოხვდა
     sunAt(az, alt) { const q = U.dir(az, alt + 2.4 * U.smooth(-4, -.6, alt) * (1 - U.smooth(3, 14, alt)), R).project(cam); return { x: (q.x * .5 + .5) * w, y: (-q.y * .5 + .5) * h }; },
-    hit(x, y) { if (!sunG.visible) return false; const q = sunG.position.clone().project(cam); return q.z < 1 && Math.hypot((q.x * .5 + .5) * w - x, (-q.y * .5 + .5) * h - y) < 34; },
+    hit(x, y, lunar) { if (!(lunar ? moonB : sunG).visible) return false; const q = (lunar ? mAt : sunG.position).clone().project(cam); return q.z < 1 && Math.hypot((q.x * .5 + .5) * w - x, (-q.y * .5 + .5) * h - y) < 34; },
     px(v) { fSnow.px.value = fPetal.px.value = fLeaf.px.value = v; },
     face(az, up = 0, now = false) { lookT = az; liftT = up; user.yaw = user.pitch = 0; user.zoom = 1; if (now) { look = az; lift = up; } },
     turn(dx, dy) { user.yaw += dx * .35; user.pitch = U.clamp(user.pitch + dy * .25, -40, 50); },
