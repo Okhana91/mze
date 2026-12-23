@@ -57,6 +57,7 @@ const U = (() => {
         if (!svg) { svg = document.createElementNS(NS, 'svg'); box.prepend(svg); } if (!l) { l = document.createElementNS(NS, 'line'); svg.append(l); wires.set(id, l); }
         l.setAttribute('x1', a.x.toFixed(1)); l.setAttribute('y1', a.y.toFixed(1)); l.setAttribute('x2', b.x.toFixed(1)); l.setAttribute('y2', b.y.toFixed(1)); l.style.stroke = color; l.style.opacity = o.toFixed(2); l.on = true;
       },
+      get(id) { return all.get(id); },
       stale() { all.forEach(e => { e.w = 0; }); },
     };
   }
