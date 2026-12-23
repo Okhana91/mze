@@ -359,9 +359,10 @@ function makeSpace(images, labelBox) {
       // ჯერ პლანეტასთან ახლოს, მერე უფრო შორს, წვრილი ხაზით; ერთხელ არჩეულ ადგილს ინარჩუნებს, სანამ თავისუფალია
       const t = [[0, v], [0, -v], [u, 0], [-u, 0], [u * .8, v], [-u * .8, v], [u * .8, -v], [-u * .8, -v]]; if (w > 430 || Z > .5) for (const g of w < 430 ? [16, 32, 50] : [18, 36, 56, 80]) for (let i = 0; i < 12; i++) { const ca = Math.cos(i * Math.PI / 6), sa = Math.sin(i * Math.PI / 6); t.push([ca * (r + g + n.w / 2), sa * (r + g + n.h / 2)]); }
       const at = i => { const [dx, dy] = t[i]; return { dx, dy, x: c.x + dx, y: c.y + dy, w: n.w, h: n.h }; }, fits = b => b.x > b.w / 2 + 4 && b.x < w - b.w / 2 - 4 && b.y > b.h / 2 + 4 && b.y < h - safe.b * .6 - b.h / 2 && !busy(b) && !over(b);
-      let m = n.slot < t.length && n.slot >= 0 && n.slot !== undefined && fits(at(n.slot)) && n.age-- > 0 ? n.slot : t.findIndex((_, i) => fits(at(i))); if (m !== n.slot) { n.slot = m; n.age = 90; } if (m < 0) { lab.hide(id); continue; }
-      const q = at(m); boxes.push(q); lab.put(id, o.pos, cam, w, h, { dx: q.dx, dy: q.dy, a, keep: false });
-      const ex = U.clamp(c.x, q.x - n.w / 2, q.x + n.w / 2), ey = U.clamp(c.y, q.y - n.h / 2, q.y + n.h / 2), l = Math.hypot(ex - c.x, ey - c.y); if (l > r + 13) lab.wire(id, { x: c.x + (ex - c.x) * (r + 2) / l, y: c.y + (ey - c.y) * (r + 2) / l }, { x: ex, y: ey }, o.p.color, a * .8); else lab.wire(id);
+      let m = n.slot < t.length && n.slot >= 0 && n.slot !== undefined && e >= 1 && fits(at(n.slot)) && n.age-- > 0 ? n.slot : t.findIndex((_, i) => fits(at(i))); if (m !== n.slot || n.age < 0) { n.slot = m; n.age = m < 8 ? 90 : 24; } if (m < 0) { lab.hide(id); continue; }
+      const q = at(m); boxes.push(q); if (s.still || !n.on || n.ox === undefined) { n.ox = q.dx; n.oy = q.dy; } else { n.ox = U.damp(n.ox, q.dx, 9, dt); n.oy = U.damp(n.oy, q.dy, 9, dt); }          // ახალ ადგილზე რბილად გადადის და არ ხტება
+      const X = c.x + n.ox, Yy = c.y + n.oy; lab.put(id, o.pos, cam, w, h, { dx: n.ox, dy: n.oy, a, keep: false });
+      const ex = U.clamp(c.x, X - n.w / 2, X + n.w / 2), ey = U.clamp(c.y, Yy - n.h / 2, Yy + n.h / 2), l = Math.hypot(ex - c.x, ey - c.y); if (l > r + 13) lab.wire(id, { x: c.x + (ex - c.x) * (r + 2) / l, y: c.y + (ey - c.y) * (r + 2) / l }, { x: ex, y: ey }, o.p.color, a * .8); else lab.wire(id);
     }
     for (const o of pl) if (near ? o !== near : O < .02 && Z < .02) lab.hide('p' + o.id);
     if (Z > .5 && !near && lv > 1) { lab.set('belt', 'ასტეროიდები', 'mon'); free('belt', V(Sun.cos(38) * 4.6, 0, Sun.sin(38) * 4.6), [[0, 0], [0, 12], [0, -12]], { a: (Z - .5) * 1.6 }); } else lab.hide('belt');
